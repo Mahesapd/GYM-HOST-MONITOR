@@ -1,0 +1,1448 @@
+<selection-tag><!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="GymCheck">
+    <link id="appleTouchIcon" rel="apple-touch-icon" sizes="512x512" href="">
+    <link id="appFavicon" rel="icon" type="image/png" href="">
+    <title>GymCheck - Pelacak Kehadiran & Latihan Gym</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+                    },
+                    colors: {
+                        obsidian: {
+                            950: '#070b14',
+                            900: '#0d1322',
+                            850: '#131b2e',
+                            800: '#1a253d',
+                            700: '#263454'
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        @keyframes fadeSlideUp {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .animate-fade-up {
+            animation: fadeSlideUp 0.22s ease-out forwards;
+        }
+        .pb-safe {
+            padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-obsidian-950 text-slate-100 antialiased selection:bg-emerald-400 selection:text-slate-950 overflow-x-hidden">
+    <!-- Toast Notifikasi -->
+    <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none space-y-2"></div>
+
+    <!-- Modal Pengaturan Kode Room Sinkronisasi -->
+    <div id="syncModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+        <div class="w-full max-w-sm rounded-2xl bg-obsidian-900 border border-obsidian-700 p-5 shadow-2xl space-y-4 animate-fade-up">
+            <div>
+                <h3 class="text-base font-extrabold text-white">Pengaturan Kode Room</h3>
+                <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+                    Samakan kode room ini dengan aplikasi <span class="text-emerald-300 font-semibold">GymCheck View</span> di HP lain agar data tersinkronisasi secara real-time.
+                </p>
+            </div>
+            <div class="space-y-1.5">
+                <label for="syncRoomInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    Kode Room
+                </label>
+                <input type="text" id="syncRoomInput" placeholder="contoh: mahesa-gym-room" class="w-full bg-obsidian-950 border border-obsidian-700 focus:border-emerald-400 rounded-xl px-3.5 py-2.5 text-sm font-bold text-white focus:outline-none">
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-1">
+                <button type="button" onclick="closeSyncModal()" class="px-4 py-2.5 rounded-xl bg-obsidian-850 hover:bg-obsidian-800 border border-obsidian-700 text-xs font-bold text-slate-200 transition">
+                    Batal
+                </button>
+                <button type="button" onclick="saveSyncRoomFromModal()" class="px-4 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-xs font-extrabold text-slate-950 transition">
+                    Simpan Room
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Konfirmasi -->
+    <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+        <div class="w-full max-w-sm rounded-2xl bg-obsidian-900 border border-obsidian-700 p-5 shadow-2xl space-y-4 animate-fade-up">
+            <div>
+                <h3 id="confirmTitle" class="text-base font-extrabold text-white">Konfirmasi</h3>
+                <p id="confirmMessage" class="text-xs text-slate-400 mt-1 leading-relaxed">Apakah Anda yakin?</p>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-1">
+                <button type="button" onclick="closeConfirmModal()" class="px-4 py-2.5 rounded-xl bg-obsidian-850 hover:bg-obsidian-800 border border-obsidian-700 text-xs font-bold text-slate-200 transition">
+                    Batal
+                </button>
+                <button type="button" id="confirmActionBtn" class="px-4 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-xs font-extrabold text-white transition">
+                    Ya, Lanjutkan
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Kontainer Utama Aplikasi -->
+    <div class="min-h-screen flex flex-col w-full max-w-lg mx-auto px-3.5 sm:px-5 pt-3.5 pb-28">
+        <!-- Header Aplikasi -->
+        <header class="rounded-2xl bg-obsidian-900/95 border border-obsidian-800 p-3.5 sm:p-4 shadow-xl">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-slate-950 font-black text-base shadow-lg shadow-emerald-500/20 shrink-0">
+                        GC
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                            <h1 class="text-base sm:text-lg font-black tracking-tight text-white truncate">GymCheck</h1>
+                            <span id="liveSyncBadge" class="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0">
+                                Menghubungkan...
+                            </span>
+                        </div>
+                        <p id="todaySubtitle" class="text-[11px] text-slate-400 mt-0.5 truncate">Memuat tanggal hari ini...</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="jumpToToday()" class="px-2.5 py-2 rounded-xl bg-obsidian-850 active:scale-95 hover:bg-obsidian-800 border border-obsidian-700 text-[11px] font-bold text-emerald-300 transition">
+                        Hari Ini
+                    </button>
+                    <button type="button" onclick="openSyncModal()" class="px-2.5 py-2 rounded-xl bg-obsidian-850 active:scale-95 hover:bg-obsidian-800 border border-obsidian-700 text-[11px] font-bold text-slate-200 transition">
+                        Room
+                    </button>
+                </div>
+            </div>
+
+            <!-- Strip Mingguan (Senin - Minggu) -->
+            <div class="mt-3.5 pt-3.5 border-t border-obsidian-800/80">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Minggu Terpilih</span>
+                    <span id="selectedDateBadge" class="text-[11px] font-bold text-emerald-300 truncate">-</span>
+                </div>
+                <div id="weekStrip" class="grid grid-cols-7 gap-1.5"></div>
+            </div>
+        </header>
+
+        <!-- Konten Halaman Aktif -->
+        <main class="mt-3.5 flex-1">
+            <!-- ==================== TAB 1: CATAT ==================== -->
+            <section id="view-log" class="space-y-4 animate-fade-up">
+                <form id="gymLogForm" onsubmit="handleSaveLog(event)" class="rounded-2xl bg-obsidian-900 border border-obsidian-800 p-4 sm:p-5 shadow-xl space-y-5">
+                    <!-- Pilih Tanggal -->
+                    <div class="space-y-2">
+                        <label for="logDateInput" class="block text-xs font-extrabold uppercase tracking-wider text-slate-300">
+                            Tanggal Catatan
+                        </label>
+                        <input type="date" id="logDateInput" onchange="handleDatePickerChange(event)" class="w-full bg-obsidian-950 border border-obsidian-700 focus:border-emerald-400 rounded-xl px-3.5 py-3 text-sm font-bold text-white focus:outline-none">
+                        <div id="alreadyLoggedBanner" class="hidden rounded-xl bg-emerald-500/15 border border-emerald-500/35 px-3.5 py-2.5 text-xs font-bold text-emerald-300 flex items-center gap-2">
+                            <span>✓</span>
+                            <span id="alreadyLoggedText">Kamu sudah mengisi catatan untuk hari ini.</span>
+                        </div>
+                    </div>
+
+                    <!-- Status Kehadiran -->
+                    <div class="space-y-2">
+                        <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-300">
+                            Status Kehadiran
+                        </label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button type="button" id="statusBtn-gym" onclick="setAttendanceStatus('gym')" class="py-3 px-2 rounded-xl border text-xs font-extrabold transition active:scale-95 flex flex-col items-center justify-center gap-1 bg-emerald-400 text-slate-950 border-emerald-300 shadow-md shadow-emerald-500/15">
+                                <span class="text-base">✓</span>
+                                <span>Nge-Gym</span>
+                            </button>
+                            <button type="button" id="statusBtn-skip" onclick="setAttendanceStatus('skip')" class="py-3 px-2 rounded-xl border text-xs font-extrabold transition active:scale-95 flex flex-col items-center justify-center gap-1 bg-obsidian-850 text-slate-200 border-obsidian-700 hover:border-rose-400/60">
+                                <span class="text-base">✕</span>
+                                <span>Tidak Gym</span>
+                            </button>
+                            <button type="button" id="statusBtn-rest" onclick="setAttendanceStatus('rest')" class="py-3 px-2 rounded-xl border text-xs font-extrabold transition active:scale-95 flex flex-col items-center justify-center gap-1 bg-obsidian-850 text-slate-200 border-obsidian-700 hover:border-sky-400/60">
+                                <span class="text-base">💤</span>
+                                <span>Rest Day</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Blok Khusus Nge-Gym -->
+                    <div id="gymDetailsBlock" class="space-y-5 pt-1">
+                        <!-- Pilihan Bagian Otot -->
+                        <div class="space-y-2">
+                            <div class="flex items-center justify-between">
+                                <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-300">
+                                    Bagian Otot Dilatih
+                                </label>
+                                <span id="selectedMusclesCount" class="text-[11px] font-bold text-emerald-300">0 dipilih</span>
+                            </div>
+                            <div id="muscleGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+                        </div>
+
+                        <!-- Durasi (Menit) -->
+                        <div class="space-y-2">
+                            <label for="durationInput" class="block text-xs font-extrabold uppercase tracking-wider text-slate-300">
+                                Durasi Latihan (Menit)
+                            </label>
+                            <input type="number" id="durationInput" inputmode="numeric" min="0" max="600" placeholder="contoh: 60" oninput="handleDurationChange(event)" class="w-full bg-obsidian-950 border border-obsidian-700 focus:border-emerald-400 rounded-xl px-3.5 py-3 text-sm font-bold text-white focus:outline-none">
+                        </div>
+
+                        <!-- Tingkat Intensitas -->
+                        <div class="space-y-2">
+                            <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-300">
+                                Intensitas Latihan
+                            </label>
+                            <div id="intensityButtons" class="grid grid-cols-3 gap-2"></div>
+                        </div>
+                    </div>
+
+                    <!-- Blok Alasan Tidak Gym -->
+                    <div id="skipReasonBlock" class="hidden space-y-2">
+                        <label for="skipReasonInput" class="block text-xs font-extrabold uppercase tracking-wider text-rose-300">
+                            Alasan Tidak Gym / Halangan
+                        </label>
+                        <input type="text" id="skipReasonInput" placeholder="contoh: Lembur kerja / kurang enak badan" oninput="handleSkipReasonChange(event)" class="w-full bg-obsidian-950 border border-obsidian-700 focus:border-rose-400 rounded-xl px-3.5 py-3 text-sm font-semibold text-white focus:outline-none">
+                    </div>
+
+                    <!-- Bagian Asupan (Bisa Pilih Salah Satu, Keduanya, atau Kosong) -->
+                    <div class="space-y-2 pt-1 border-t border-obsidian-800/80">
+                        <div class="flex items-center justify-between">
+                            <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-300">
+                                Asupan
+                            </label>
+                            <span class="text-[11px] text-slate-400">Opsional (bisa pilih 1 atau 2)</span>
+                        </div>
+                        <div id="intakeOptionsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+                    </div>
+
+                    <!-- Catatan Tambahan -->
+                    <div class="space-y-2">
+                        <label for="noteInput" class="block text-xs font-extrabold uppercase tracking-wider text-slate-300">
+                            Catatan Tambahan
+                        </label>
+                        <textarea id="noteInput" rows="2" placeholder="Tulis progres beban, mood, atau catatan latihan..." oninput="handleNoteChange(event)" class="w-full bg-obsidian-950 border border-obsidian-700 focus:border-emerald-400 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none resize-none"></textarea>
+                    </div>
+
+                    <!-- Tombol Simpan & Hapus Tanggal Ini -->
+                    <div class="pt-1 flex flex-col sm:flex-row gap-2.5">
+                        <button type="submit" class="flex-1 py-3.5 px-4 rounded-2xl bg-emerald-400 active:scale-[0.98] hover:bg-emerald-300 text-slate-950 font-black text-sm shadow-lg shadow-emerald-500/20 transition">
+                            Simpan Catatan
+                        </button>
+                        <button type="button" id="deleteCurrentDateBtn" onclick="deleteCurrentSelectedDate()" class="hidden py-3.5 px-4 rounded-2xl bg-rose-500/15 active:scale-[0.98] hover:bg-rose-500/25 border border-rose-500/35 text-rose-300 font-bold text-sm transition">
+                            Hapus Tanggal Ini
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- ==================== TAB 2: STATISTIK ==================== -->
+            <section id="view-stats" class="hidden space-y-4 animate-fade-up">
+                <!-- Kontrol Geser Rekap Bulan Aktif -->
+                <div class="rounded-2xl bg-obsidian-900 border border-obsidian-800 p-4 flex items-center justify-between gap-2">
+                    <button type="button" onclick="shiftStatsMonth(-1)" aria-label="Bulan Sebelumnya" class="w-11 h-11 rounded-xl bg-obsidian-850 active:scale-95 hover:bg-obsidian-800 border border-obsidian-700 flex items-center justify-center text-base font-black text-white transition shrink-0">
+                        ←
+                    </button>
+                    <div class="text-center min-w-0">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Rekap Bulan Aktif</div>
+                        <h2 id="statsMonthLabel" class="text-base font-black text-white mt-0.5 truncate">-</h2>
+                        <p id="statsReferenceDateInfo" class="text-[11px] text-emerald-300 mt-0.5 truncate">-</p>
+                    </div>
+                    <button type="button" onclick="shiftStatsMonth(1)" aria-label="Bulan Berikutnya" class="w-11 h-11 rounded-xl bg-obsidian-850 active:scale-95 hover:bg-obsidian-800 border border-obsidian-700 flex items-center justify-center text-base font-black text-white transition shrink-0">
+                        →
+                    </button>
+                </div>
+
+                <!-- 4 Kartu Ringkasan Bulanan -->
+                <div id="monthlySummaryCards" class="grid grid-cols-2 gap-2.5"></div>
+
+                <!-- Frekuensi Kelompok Otot -->
+                <div class="rounded-2xl bg-obsidian-900 border border-obsidian-800 p-4 space-y-3">
+                    <div>
+                        <h3 class="text-sm font-extrabold text-white">Frekuensi Kelompok Otot</h3>
+                        <p class="text-[11px] text-slate-400 mt-0.5">Jumlah sesi pada minggu acuan & total bulan ini</p>
+                    </div>
+                    <div id="muscleStatsList" class="grid grid-cols-1 gap-2.5 pt-1"></div>
+                </div>
+
+                <!-- Rekap Semua Bulan -->
+                <div class="rounded-2xl bg-obsidian-900 border border-obsidian-800 p-4 space-y-3">
+                    <h3 class="text-sm font-extrabold text-white">Rekap Semua Bulan</h3>
+                    <div id="allMonthsBreakdown" class="space-y-2"></div>
+                </div>
+            </section>
+
+            <!-- ==================== TAB 3: RIWAYAT ==================== -->
+            <section id="view-history" class="hidden space-y-4 animate-fade-up">
+                <!-- Kalender Bulanan -->
+                <div class="rounded-2xl bg-obsidian-900 border border-obsidian-800 p-4 space-y-3.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <button type="button" onclick="shiftCalendarMonth(-1)" aria-label="Bulan Sebelumnya" class="w-10 h-10 rounded-xl bg-obsidian-850 active:scale-95 hover:bg-obsidian-800 border border-obsidian-700 flex items-center justify-center text-sm font-black text-white transition">
+                            ←
+                        </button>
+                        <div class="text-center">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Kalender Latihan</div>
+                            <h2 id="calendarMonthTitle" class="text-sm sm:text-base font-black text-white">-</h2>
+                        </div>
+                        <button type="button" onclick="shiftCalendarMonth(1)" aria-label="Bulan Berikutnya" class="w-10 h-10 rounded-xl bg-obsidian-850 active:scale-95 hover:bg-obsidian-800 border border-obsidian-700 flex items-center justify-center text-sm font-black text-white transition">
+                            →
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-slate-400">
+                        <div>Sen</div>
+                        <div>Sel</div>
+                        <div>Rab</div>
+                        <div>Kam</div>
+                        <div>Jum</div>
+                        <div>Sab</div>
+                        <div>Min</div>
+                    </div>
+
+                    <div id="calendarGrid" class="grid grid-cols-7 gap-1.5"></div>
+                </div>
+
+                <!-- Daftar Catatan Tersimpan -->
+                <div class="rounded-2xl bg-obsidian-900 border border-obsidian-800 p-4 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <h3 class="text-sm font-extrabold text-white">Daftar Catatan Tersimpan</h3>
+                        <button type="button" onclick="confirmResetAllLogs()" class="px-2.5 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-[11px] font-bold text-rose-300 transition">
+                            Reset Semua
+                        </button>
+                    </div>
+                    <div id="historyEntriesList" class="space-y-2.5"></div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer Hak Cipta -->
+        <footer class="mt-6 pt-3 pb-2 text-center">
+            <p class="text-[11px] font-semibold text-slate-500 tracking-wide">
+                &copy; 2026 <span class="text-slate-300 font-bold">ORVA Developer</span>. All rights reserved.
+            </p>
+        </footer>
+    </div>
+
+    <!-- Bottom Navigation Bar -->
+    <nav aria-label="Menu Utama" class="fixed bottom-0 inset-x-0 z-40 bg-obsidian-950/92 backdrop-blur-md border-t border-obsidian-800/90 px-3.5 pt-2 pb-safe">
+        <div class="max-w-lg mx-auto grid grid-cols-3 gap-2">
+            <button type="button" id="tabBtn-log" onclick="switchTab('log')" class="py-2.5 px-2 rounded-2xl text-xs font-extrabold transition flex flex-col items-center justify-center gap-1 bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/20">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 20h9"/>
+                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+                </svg>
+                <span>Catat</span>
+            </button>
+            <button type="button" id="tabBtn-stats" onclick="switchTab('stats')" class="py-2.5 px-2 rounded-2xl text-xs font-bold transition flex flex-col items-center justify-center gap-1 text-slate-300 hover:text-white hover:bg-obsidian-900">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 3v18h18"/>
+                    <path d="M18 17V9"/>
+                    <path d="M13 17V5"/>
+                    <path d="M8 17v-3"/>
+                </svg>
+                <span>Statistik</span>
+            </button>
+            <button type="button" id="tabBtn-history" onclick="switchTab('history')" class="py-2.5 px-2 rounded-2xl text-xs font-bold transition flex flex-col items-center justify-center gap-1 text-slate-300 hover:text-white hover:bg-obsidian-900">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                    <line x1="16" y1="2" x2="16" y2="6"/>
+                    <line x1="8" y1="2" x2="8" y2="6"/>
+                    <line x1="3" y1="10" x2="21" y2="10"/>
+                </svg>
+                <span>Riwayat</span>
+            </button>
+        </div>
+    </nav>
+
+    <script>
+        // ==================== KONSTANTA & DATA REFERENSI ====================
+        const LOGS_STORAGE_KEY = 'gymcheck_logs_v1';
+        const ROOM_STORAGE_KEY = 'gymcheck_shared_room_v1';
+        const CLOUD_SYNC_API_BASE = 'https://api.restful-api.dev/objects';
+
+        const MUSCLE_GROUPS = [
+            {
+                id: 'chest',
+                label: 'Chest',
+                svg: '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7c0-1.1.9-2 2-2h12a2 2 0 0 1 2 2v5a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6V7z"/><line x1="12" y1="5" x2="12" y2="18"/></svg>'
+            },
+            {
+                id: 'shoulder',
+                label: 'Shoulder',
+                svg: '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4"/><circle cx="7" cy="11" r="2.5"/><circle cx="17" cy="11" r="2.5"/></svg>'
+            },
+            {
+                id: 'back',
+                label: 'Back',
+                svg: '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="4" x2="12" y2="20"/><path d="M7 7l5 3 5-3"/><path d="M8 12l4 2.5 4-2.5"/><path d="M9 17l3 2 3-2"/></svg>'
+            },
+            {
+                id: 'biceps',
+                label: 'Biceps',
+                svg: '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15c0-3 2.5-5 5.5-5 1.8 0 3.2.8 4 2 1-1.5 2.5-2 3.5-1 .8.8.8 2.5-.5 4-1.5 1.8-4 3-7.5 3-2.8 0-5-1.2-5-3z"/></svg>'
+            },
+            {
+                id: 'triceps',
+                label: 'Triceps',
+                svg: '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v10a4 4 0 0 0 8 0V9"/><path d="M12 5v8"/></svg>'
+            },
+            {
+                id: 'arm',
+                label: 'Arm',
+                svg: '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17h12v2H6z"/><path d="M9 17V9a3 3 0 0 1 6 0v8"/></svg>'
+            },
+            {
+                id: 'core',
+                label: 'Core',
+                svg: '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="5" x2="12" y2="19"/></svg>'
+            },
+            {
+                id: 'legday',
+                label: 'Legday',
+                svg: '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4l-1 8 1 8"/><path d="M15 4l1 8-1 8"/></svg>'
+            },
+            {
+                id: 'traps',
+                label: 'Traps',
+                svg: '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l5-9h6l5 9"/><line x1="12" y1="5" x2="12" y2="8"/></svg>'
+            },
+            {
+                id: 'forearm',
+                label: 'Forearm',
+                svg: '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18l3-10h4l3 10"/><line x1="8" y1="18" x2="16" y2="18"/></svg>'
+            }
+        ];
+
+        const INTENSITY_OPTIONS = ['Ringan', 'Sedang', 'Berat'];
+
+        const INTAKE_OPTIONS = [
+            {
+                id: 'creatine',
+                label: 'Creatine',
+                svg: '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>'
+            },
+            {
+                id: 'whey',
+                label: 'Whey Protein',
+                svg: '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2h8"/><path d="M9 2v3l-2 3v12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V8l-2-3V2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>'
+            }
+        ];
+
+        const MONTH_NAMES_ID = [
+            'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+            'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+        ];
+
+        const DAY_NAMES_SHORT_ID = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+        const DAY_NAMES_FULL_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+        function formatDateKey(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function parseDateKey(dateKey) {
+            const parts = String(dateKey || '').split('-');
+            if (parts.length !== 3) return new Date();
+            const y = Number(parts[0]);
+            const m = Number(parts[1]) - 1;
+            const d = Number(parts[2]);
+            return new Date(y, m, d, 12, 0, 0, 0);
+        }
+
+        function formatIndonesianDate(dateKey) {
+            const dt = parseDateKey(dateKey);
+            return `${DAY_NAMES_FULL_ID[dt.getDay()]}, ${dt.getDate()} ${MONTH_NAMES_ID[dt.getMonth()]} ${dt.getFullYear()}`;
+        }
+
+        function formatShortIndonesianDate(dateKey) {
+            const dt = parseDateKey(dateKey);
+            return `${dt.getDate()} ${MONTH_NAMES_ID[dt.getMonth()].slice(0, 3)} ${dt.getFullYear()}`;
+        }
+
+        const todayKey = formatDateKey(new Date());
+
+        function loadInitialLogs() {
+            try {
+                const raw = localStorage.getItem(LOGS_STORAGE_KEY);
+                if (!raw) return {};
+                const parsed = JSON.parse(raw);
+                return parsed && typeof parsed === 'object' ? parsed : {};
+            } catch (err) {
+                return {};
+            }
+        }
+
+        function normalizeRoomId(rawRoom) {
+            const cleaned = String(rawRoom || '').trim().toLowerCase().replace(/[^a-z0-9-_]/g, '');
+            return cleaned || 'mahesa-gym-room';
+        }
+
+        function loadInitialRoomId() {
+            try {
+                const saved = localStorage.getItem(ROOM_STORAGE_KEY);
+                return normalizeRoomId(saved);
+            } catch (err) {
+                return 'mahesa-gym-room';
+            }
+        }
+
+        function getSyncItemUrl(roomId) {
+            const safeRoom = normalizeRoomId(roomId);
+            return `${CLOUD_SYNC_API_BASE}/${encodeURIComponent(`gymcheck-room-${safeRoom}`)}`;
+        }
+
+        function getCloudRelayEndpoint(roomId) {
+            const safeRoom = normalizeRoomId(roomId);
+            return `https://ntfy.sh/gymcheck-orva-${safeRoom}`;
+        }
+
+        const state = {
+            activeTab: 'log',
+            selectedDate: todayKey,
+            calendarCursor: new Date(parseDateKey(todayKey).getFullYear(), parseDateKey(todayKey).getMonth(), 1, 12, 0, 0, 0),
+            statsCursor: new Date(parseDateKey(todayKey).getFullYear(), parseDateKey(todayKey).getMonth(), 1, 12, 0, 0, 0),
+            roomId: loadInitialRoomId(),
+            logs: loadInitialLogs(),
+            form: {
+                status: 'gym',
+                muscles: [],
+                duration: 60,
+                intensity: 'Sedang',
+                skipReason: '',
+                intakes: [],
+                note: ''
+            }
+        };
+
+        let confirmCallback = null;
+        let pollTimer = null;
+
+        function playSuccessSaveSound() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                if (ctx.state === 'suspended') {
+                    ctx.resume();
+                }
+                const now = ctx.currentTime;
+                const notes = [523.25, 659.25, 783.99, 1046.5];
+                notes.forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.065);
+                    gain.gain.setValueAtTime(0.001, now + idx * 0.065);
+                    gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.065 + 0.015);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.065 + 0.22);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + idx * 0.065);
+                    osc.stop(now + idx * 0.065 + 0.24);
+                });
+            } catch (err) {
+                // Abaikan bila audio diblokir browser
+            }
+        }
+
+        function playTapClickSound(isActivating = true) {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                if (ctx.state === 'suspended') {
+                    ctx.resume();
+                }
+                const now = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(isActivating ? 620 : 420, now);
+                osc.frequency.exponentialRampToValueAtTime(isActivating ? 840 : 310, now + 0.055);
+                gain.gain.setValueAtTime(0.08, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.065);
+            } catch (err) {
+                // Abaikan bila audio diblokir browser
+            }
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            if (!container) return;
+            const colorMap = {
+                success: 'bg-emerald-500 text-slate-950 border-emerald-300',
+                error: 'bg-rose-500 text-white border-rose-300',
+                info: 'bg-obsidian-850 text-white border-obsidian-700'
+            };
+            const el = document.createElement('div');
+            el.className = `px-4 py-2.5 rounded-2xl border text-xs font-extrabold shadow-2xl animate-fade-up ${colorMap[type] || colorMap.info}`;
+            el.textContent = message;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transform = 'translateY(-6px)';
+                el.style.transition = 'all 0.2s ease';
+                setTimeout(() => el.remove(), 220);
+            }, 2400);
+        }
+
+        function updateLiveSyncBadge(isOnline, labelText) {
+            const badge = document.getElementById('liveSyncBadge');
+            if (!badge) return;
+            if (isOnline) {
+                badge.className = 'text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0';
+            } else {
+                badge.className = 'text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0';
+            }
+            badge.textContent = labelText || (isOnline ? 'Live Sync' : 'Lokal');
+        }
+
+        function persistLogsLocal() {
+            try {
+                localStorage.setItem(LOGS_STORAGE_KEY, JSON.stringify(state.logs));
+            } catch (err) {
+                // Abaikan jika penyimpanan lokal penuh
+            }
+        }
+
+        async function pushLogsToCloud(logsObj) {
+            const roomKey = normalizeRoomId(state.roomId);
+            const payload = {
+                roomId: roomKey,
+                updatedAt: new Date().toISOString(),
+                logs: logsObj || {}
+            };
+
+            let published = false;
+            try {
+                const relayRes = await fetch(getCloudRelayEndpoint(roomKey), {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                });
+                if (relayRes && relayRes.ok) {
+                    published = true;
+                }
+            } catch (err) {
+                // Lanjut ke fallback REST snapshot
+            }
+
+            try {
+                const bodyObj = {
+                    name: `gymcheck-${roomKey}`,
+                    data: {
+                        roomId: roomKey,
+                        updatedAt: payload.updatedAt,
+                        logsJson: JSON.stringify(logsObj || {})
+                    }
+                };
+                let res = await fetch(getSyncItemUrl(roomKey), {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(bodyObj)
+                });
+                if (!res || !res.ok) {
+                    res = await fetch(CLOUD_SYNC_API_BASE, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(bodyObj)
+                    });
+                }
+                if (res && res.ok) {
+                    published = true;
+                }
+            } catch (err) {
+                // Tangani dengan badge status
+            }
+
+            updateLiveSyncBadge(published, published ? 'Live Sync' : 'Lokal');
+            return published;
+        }
+
+        async function pullLatestCloudLogs() {
+            const roomKey = normalizeRoomId(state.roomId);
+            try {
+                const pollUrl = `${getCloudRelayEndpoint(roomKey)}/json?poll=1&since=48h&_t=${Date.now()}`;
+                const res = await fetch(pollUrl, { cache: 'no-store' });
+                if (res && res.ok) {
+                    const text = await res.text();
+                    const lines = text.split('\n');
+                    for (let i = lines.length - 1; i >= 0; i--) {
+                        const line = lines[i].trim();
+                        if (!line) continue;
+                        try {
+                            const msgObj = JSON.parse(line);
+                            if (msgObj && msgObj.event === 'message' && typeof msgObj.message === 'string') {
+                                const payload = JSON.parse(msgObj.message);
+                                if (payload && payload.logs && typeof payload.logs === 'object') {
+                                    state.logs = payload.logs;
+                                    persistLogsLocal();
+                                    updateLiveSyncBadge(true, 'Live Sync');
+                                    renderAllViews();
+                                    return;
+                                }
+                            }
+                        } catch (innerErr) {
+                            // Lanjut ke baris berikutnya
+                        }
+                    }
+                    updateLiveSyncBadge(true, 'Live Sync');
+                    return;
+                }
+            } catch (err) {
+                // Fallback ke REST snapshot
+            }
+
+            try {
+                const res = await fetch(`${getSyncItemUrl(roomKey)}?_t=${Date.now()}`, { cache: 'no-store' });
+                if (!res || !res.ok) {
+                    updateLiveSyncBadge(false, 'Lokal');
+                    return;
+                }
+                const record = await res.json();
+                const dataObj = record && record.data ? record.data : null;
+                if (dataObj && typeof dataObj.logsJson === 'string') {
+                    const parsed = JSON.parse(dataObj.logsJson);
+                    if (parsed && typeof parsed === 'object') {
+                        state.logs = parsed;
+                        persistLogsLocal();
+                        updateLiveSyncBadge(true, 'Live Sync');
+                        renderAllViews();
+                    }
+                }
+            } catch (err) {
+                updateLiveSyncBadge(false, 'Lokal');
+            }
+        }
+
+        function startSyncLoop() {
+            if (pollTimer) {
+                clearInterval(pollTimer);
+            }
+            pullLatestCloudLogs();
+            pollTimer = setInterval(() => {
+                pullLatestCloudLogs();
+            }, 2500);
+        }
+
+        function loadFormFromDate(dateKey) {
+            const existing = state.logs[dateKey];
+            if (existing) {
+                state.form = {
+                    status: existing.status || 'gym',
+                    muscles: Array.isArray(existing.muscles) ? [...existing.muscles] : [],
+                    duration: existing.duration !== undefined ? Number(existing.duration) : 60,
+                    intensity: existing.intensity || 'Sedang',
+                    skipReason: existing.skipReason || '',
+                    intakes: Array.isArray(existing.intakes) ? [...existing.intakes] : [],
+                    note: existing.note || ''
+                };
+            } else {
+                state.form = {
+                    status: 'gym',
+                    muscles: [],
+                    duration: 60,
+                    intensity: 'Sedang',
+                    skipReason: '',
+                    intakes: [],
+                    note: ''
+                };
+            }
+        }
+
+        function renderHeaderAndWeekStrip() {
+            const subtitle = document.getElementById('todaySubtitle');
+            if (subtitle) subtitle.textContent = `Hari ini: ${formatIndonesianDate(todayKey)}`;
+
+            const badge = document.getElementById('selectedDateBadge');
+            if (badge) badge.textContent = formatIndonesianDate(state.selectedDate);
+
+            const weekStrip = document.getElementById('weekStrip');
+            if (!weekStrip) return;
+
+            const selDate = parseDateKey(state.selectedDate);
+            const dayOfWeek = selDate.getDay();
+            const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+            const monday = new Date(selDate.getFullYear(), selDate.getMonth(), selDate.getDate() + diffToMonday, 12, 0, 0, 0);
+
+            const cells = [];
+            for (let i = 0; i < 7; i++) {
+                const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i, 12, 0, 0, 0);
+                const key = formatDateKey(d);
+                const log = state.logs[key];
+                const isSelected = key === state.selectedDate;
+                const isToday = key === todayKey;
+
+                let dotHtml = '<span class="w-4 h-4 rounded-full border border-obsidian-700 inline-flex items-center justify-center text-[9px] text-slate-500"></span>';
+                if (log) {
+                    if (log.status === 'gym') {
+                        dotHtml = '<span class="w-4 h-4 rounded-full bg-emerald-400 text-slate-950 inline-flex items-center justify-center text-[10px] font-black">✓</span>';
+                    } else if (log.status === 'rest') {
+                        dotHtml = '<span class="w-4 h-4 rounded-full bg-sky-400 text-slate-950 inline-flex items-center justify-center text-[10px] font-black">💤</span>';
+                    } else if (log.status === 'skip') {
+                        dotHtml = '<span class="w-4 h-4 rounded-full bg-rose-400 text-slate-950 inline-flex items-center justify-center text-[10px] font-black">✕</span>';
+                    }
+                }
+
+                const cardCls = isSelected
+                    ? 'bg-emerald-500/20 border-emerald-400 text-white shadow-sm'
+                    : isToday
+                        ? 'bg-obsidian-850 border-emerald-500/40 text-slate-200'
+                        : 'bg-obsidian-950/70 border-obsidian-800 text-slate-300 hover:border-obsidian-700';
+
+                cells.push(`
+                    <button type="button" onclick="selectDate('${key}')" class="py-2 px-1 rounded-xl border flex flex-col items-center justify-center gap-1 transition active:scale-95 ${cardCls}">
+                        <span class="text-[10px] font-bold ${isSelected ? 'text-emerald-300' : 'text-slate-400'}">${DAY_NAMES_SHORT_ID[d.getDay()]}</span>
+                        <span class="text-xs font-extrabold">${d.getDate()}</span>
+                        ${dotHtml}
+                    </button>
+                `);
+            }
+            weekStrip.innerHTML = cells.join('');
+        }
+
+        function renderLogForm() {
+            const dateInput = document.getElementById('logDateInput');
+            if (dateInput) dateInput.value = state.selectedDate;
+
+            const banner = document.getElementById('alreadyLoggedBanner');
+            const bannerText = document.getElementById('alreadyLoggedText');
+            const delBtn = document.getElementById('deleteCurrentDateBtn');
+            const existing = state.logs[state.selectedDate];
+
+            if (existing) {
+                if (banner) banner.classList.remove('hidden');
+                if (bannerText) {
+                    const labelMap = {
+                        gym: 'Nge-Gym',
+                        skip: 'Tidak Gym',
+                        rest: 'Rest Day'
+                    };
+                    bannerText.textContent = `Kamu sudah mengisi catatan (${labelMap[existing.status] || 'Tersimpan'}) untuk ${formatShortIndonesianDate(state.selectedDate)}.`;
+                }
+                if (delBtn) delBtn.classList.remove('hidden');
+            } else {
+                if (banner) banner.classList.add('hidden');
+                if (delBtn) delBtn.classList.add('hidden');
+            }
+
+            updateStatusButtonsUI();
+            renderMuscleGrid();
+
+            const durationInput = document.getElementById('durationInput');
+            if (durationInput) durationInput.value = state.form.duration || '';
+
+            renderIntensityButtons();
+
+            const skipInput = document.getElementById('skipReasonInput');
+            if (skipInput) skipInput.value = state.form.skipReason || '';
+
+            renderIntakeOptions();
+
+            const noteInput = document.getElementById('noteInput');
+            if (noteInput) noteInput.value = state.form.note || '';
+        }
+
+        function updateStatusButtonsUI() {
+            const statuses = ['gym', 'skip', 'rest'];
+            statuses.forEach(st => {
+                const btn = document.getElementById(`statusBtn-${st}`);
+                if (!btn) return;
+                const active = state.form.status === st;
+                if (st === 'gym') {
+                    btn.className = active
+                        ? 'py-3 px-2 rounded-xl border text-xs font-extrabold transition active:scale-95 flex flex-col items-center justify-center gap-1 bg-emerald-400 text-slate-950 border-emerald-300 shadow-md shadow-emerald-500/15'
+                        : 'py-3 px-2 rounded-xl border text-xs font-extrabold transition active:scale-95 flex flex-col items-center justify-center gap-1 bg-obsidian-850 text-slate-200 border-obsidian-700 hover:border-emerald-400/60';
+                } else if (st === 'skip') {
+                    btn.className = active
+                        ? 'py-3 px-2 rounded-xl border text-xs font-extrabold transition active:scale-95 flex flex-col items-center justify-center gap-1 bg-rose-400 text-slate-950 border-rose-300 shadow-md shadow-rose-500/15'
+                        : 'py-3 px-2 rounded-xl border text-xs font-extrabold transition active:scale-95 flex flex-col items-center justify-center gap-1 bg-obsidian-850 text-slate-200 border-obsidian-700 hover:border-rose-400/60';
+                } else {
+                    btn.className = active
+                        ? 'py-3 px-2 rounded-xl border text-xs font-extrabold transition active:scale-95 flex flex-col items-center justify-center gap-1 bg-sky-400 text-slate-950 border-sky-300 shadow-md shadow-sky-500/15'
+                        : 'py-3 px-2 rounded-xl border text-xs font-extrabold transition active:scale-95 flex flex-col items-center justify-center gap-1 bg-obsidian-850 text-slate-200 border-obsidian-700 hover:border-sky-400/60';
+                }
+            });
+
+            const gymBlock = document.getElementById('gymDetailsBlock');
+            const skipBlock = document.getElementById('skipReasonBlock');
+            if (gymBlock) gymBlock.classList.toggle('hidden', state.form.status !== 'gym');
+            if (skipBlock) skipBlock.classList.toggle('hidden', state.form.status !== 'skip');
+        }
+
+        function renderMuscleGrid() {
+            const grid = document.getElementById('muscleGrid');
+            const countEl = document.getElementById('selectedMusclesCount');
+            if (countEl) countEl.textContent = `${state.form.muscles.length} dipilih`;
+            if (!grid) return;
+
+            grid.innerHTML = MUSCLE_GROUPS.map(m => {
+                const active = state.form.muscles.includes(m.id);
+                const cls = active
+                    ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200 shadow-md shadow-emerald-500/15 scale-[1.01]'
+                    : 'bg-obsidian-950/80 border-obsidian-800 text-slate-300 hover:border-obsidian-700';
+                const iconBoxCls = active
+                    ? 'bg-emerald-400 text-slate-950 scale-110'
+                    : 'bg-obsidian-850 text-slate-400';
+                return `
+                    <button type="button" onclick="toggleMuscle('${m.id}')" class="py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center gap-2.5 transition-all duration-200 active:scale-95 ${cls}">
+                        <span class="w-6 h-6 rounded-lg flex items-center justify-center transition-all duration-200 ${iconBoxCls}">${m.svg}</span>
+                        <span class="truncate">${m.label}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderIntensityButtons() {
+            const container = document.getElementById('intensityButtons');
+            if (!container) return;
+            container.innerHTML = INTENSITY_OPTIONS.map(level => {
+                const active = state.form.intensity === level;
+                const cls = active
+                    ? 'bg-emerald-400 text-slate-950 border-emerald-300 font-extrabold shadow-sm'
+                    : 'bg-obsidian-850 text-slate-300 border-obsidian-700 font-bold hover:border-emerald-400/50';
+                return `
+                    <button type="button" onclick="setIntensity('${level}')" class="py-2.5 px-2 rounded-xl border text-xs transition active:scale-95 ${cls}">
+                        ${level}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderIntakeOptions() {
+            const grid = document.getElementById('intakeOptionsGrid');
+            if (!grid) return;
+            grid.innerHTML = INTAKE_OPTIONS.map(item => {
+                const active = state.form.intakes.includes(item.id);
+                const cls = active
+                    ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200 shadow-md shadow-emerald-500/15 scale-[1.01]'
+                    : 'bg-obsidian-950/80 border-obsidian-800 text-slate-300 hover:border-obsidian-700';
+                const iconBoxCls = active
+                    ? 'bg-emerald-400 text-slate-950 scale-110'
+                    : 'bg-obsidian-850 text-slate-400';
+                const badgeCls = active
+                    ? 'bg-emerald-400 text-slate-950 rotate-0'
+                    : 'bg-obsidian-850 text-slate-400';
+                return `
+                    <button type="button" onclick="toggleIntake('${item.id}')" class="py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 transition-all duration-200 active:scale-95 ${cls}">
+                        <span class="flex items-center gap-2.5">
+                            <span class="w-6 h-6 rounded-lg flex items-center justify-center transition-all duration-200 ${iconBoxCls}">${item.svg}</span>
+                            <span>${item.label}</span>
+                        </span>
+                        <span class="w-5 h-5 rounded-full text-[11px] font-black flex items-center justify-center transition-all duration-200 ${badgeCls}">${active ? '✓' : '+'}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function getWeekKeysForDate(dateKey) {
+            const dt = parseDateKey(dateKey);
+            const day = dt.getDay();
+            const diffToMonday = day === 0 ? -6 : 1 - day;
+            const mon = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + diffToMonday, 12, 0, 0, 0);
+            const keys = [];
+            for (let i = 0; i < 7; i++) {
+                const cur = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i, 12, 0, 0, 0);
+                keys.push(formatDateKey(cur));
+            }
+            return keys;
+        }
+
+        function renderStatsView() {
+            const cursor = state.statsCursor;
+            const year = cursor.getFullYear();
+            const month = cursor.getMonth();
+            const prefix = `${year}-${String(month + 1).padStart(2, '0')}-`;
+
+            const monthLabel = document.getElementById('statsMonthLabel');
+            if (monthLabel) monthLabel.textContent = `${MONTH_NAMES_ID[month]} ${year}`;
+
+            const refInfo = document.getElementById('statsReferenceDateInfo');
+            if (refInfo) refInfo.textContent = `Acuan tanggal: ${formatShortIndonesianDate(state.selectedDate)}`;
+
+            const monthEntries = Object.values(state.logs).filter(item => item && typeof item.date === 'string' && item.date.startsWith(prefix));
+            const gymCount = monthEntries.filter(e => e.status === 'gym').length;
+            const restCount = monthEntries.filter(e => e.status === 'rest').length;
+            const skipCount = monthEntries.filter(e => e.status === 'skip').length;
+            const totalMinutes = monthEntries
+                .filter(e => e.status === 'gym')
+                .reduce((acc, e) => acc + (Number(e.duration) || 0), 0);
+
+            const summaryCards = document.getElementById('monthlySummaryCards');
+            if (summaryCards) {
+                summaryCards.innerHTML = `
+                    <div class="rounded-2xl bg-obsidian-900 border border-obsidian-800 p-3.5">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-300">Sesi Nge-Gym</div>
+                        <div class="text-2xl font-black text-white mt-1">${gymCount} <span class="text-xs font-semibold text-slate-400">hari</span></div>
+                    </div>
+                    <div class="rounded-2xl bg-obsidian-900 border border-obsidian-800 p-3.5">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-sky-300">Rest Day</div>
+                        <div class="text-2xl font-black text-white mt-1">${restCount} <span class="text-xs font-semibold text-slate-400">hari</span></div>
+                    </div>
+                    <div class="rounded-2xl bg-obsidian-900 border border-obsidian-800 p-3.5">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-rose-300">Tidak Gym</div>
+                        <div class="text-2xl font-black text-white mt-1">${skipCount} <span class="text-xs font-semibold text-slate-400">hari</span></div>
+                    </div>
+                    <div class="rounded-2xl bg-obsidian-900 border border-obsidian-800 p-3.5">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-amber-300">Total Durasi</div>
+                        <div class="text-2xl font-black text-white mt-1">${totalMinutes} <span class="text-xs font-semibold text-slate-400">mnt</span></div>
+                    </div>
+                `;
+            }
+
+            const weekKeys = getWeekKeysForDate(state.selectedDate);
+            const weekGymLogs = weekKeys.map(k => state.logs[k]).filter(e => e && e.status === 'gym');
+            const monthGymLogs = monthEntries.filter(e => e.status === 'gym');
+
+            const muscleList = document.getElementById('muscleStatsList');
+            if (muscleList) {
+                muscleList.innerHTML = MUSCLE_GROUPS.map(m => {
+                    const weekCnt = weekGymLogs.filter(e => Array.isArray(e.muscles) && e.muscles.includes(m.id)).length;
+                    const monthCnt = monthGymLogs.filter(e => Array.isArray(e.muscles) && e.muscles.includes(m.id)).length;
+                    const pct = Math.min(100, monthCnt * 20);
+                    return `
+                        <div class="rounded-xl bg-obsidian-950/80 border border-obsidian-800 p-3 space-y-2">
+                            <div class="flex items-center justify-between gap-2 text-xs">
+                                <span class="font-bold text-white flex items-center gap-2">
+                                    <span class="w-6 h-6 rounded-lg bg-obsidian-850 text-emerald-300 flex items-center justify-center">${m.svg}</span>
+                                    <span>${m.label}</span>
+                                </span>
+                                <span class="text-[11px] font-bold text-slate-300">
+                                    Minggu: <span class="text-emerald-300">${weekCnt}x</span> • Bulan: <span class="text-white">${monthCnt}x</span>
+                                </span>
+                            </div>
+                            <div class="h-1.5 w-full rounded-full bg-obsidian-850 overflow-hidden">
+                                <div class="h-full bg-emerald-400 rounded-full transition-all duration-300" style="width:${pct}%"></div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const allMonthsEl = document.getElementById('allMonthsBreakdown');
+            if (allMonthsEl) {
+                const monthGroups = {};
+                Object.values(state.logs).forEach(entry => {
+                    if (!entry || typeof entry.date !== 'string' || entry.date.length < 7) return;
+                    const ym = entry.date.slice(0, 7);
+                    if (!monthGroups[ym]) monthGroups[ym] = { gym: 0, rest: 0, skip: 0 };
+                    if (entry.status === 'gym') monthGroups[ym].gym += 1;
+                    else if (entry.status === 'rest') monthGroups[ym].rest += 1;
+                    else if (entry.status === 'skip') monthGroups[ym].skip += 1;
+                });
+                const sortedMonths = Object.keys(monthGroups).sort().reverse();
+                if (sortedMonths.length === 0) {
+                    allMonthsEl.innerHTML = '<p class="text-xs text-slate-400">Belum ada catatan bulanan tersimpan.</p>';
+                } else {
+                    allMonthsEl.innerHTML = sortedMonths.map(ym => {
+                        const [yStr, mStr] = ym.split('-');
+                        const title = `${MONTH_NAMES_ID[Number(mStr) - 1] || mStr} ${yStr}`;
+                        const g = monthGroups[ym];
+                        return `
+                            <div class="rounded-xl bg-obsidian-950/70 border border-obsidian-800 px-3 py-2.5 flex items-center justify-between text-xs">
+                                <span class="font-bold text-white">${title}</span>
+                                <span class="text-slate-300 font-semibold">
+                                    <span class="text-emerald-300">${g.gym} Gym</span> · <span class="text-sky-300">${g.rest} Rest</span> · <span class="text-rose-300">${g.skip} Absen</span>
+                                </span>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            }
+        }
+
+        function renderCalendarAndHistory() {
+            const cursor = state.calendarCursor;
+            const year = cursor.getFullYear();
+            const month = cursor.getMonth();
+
+            const titleEl = document.getElementById('calendarMonthTitle');
+            if (titleEl) titleEl.textContent = `${MONTH_NAMES_ID[month]} ${year}`;
+
+            const firstDayOfMonth = new Date(year, month, 1, 12, 0, 0, 0);
+            const startOffset = firstDayOfMonth.getDay() === 0 ? 6 : firstDayOfMonth.getDay() - 1;
+            const daysInMonth = new Date(year, month + 1, 0, 12, 0, 0, 0).getDate();
+
+            const grid = document.getElementById('calendarGrid');
+            if (grid) {
+                const tiles = [];
+                for (let i = 0; i < startOffset; i++) {
+                    tiles.push('<div class="h-11 rounded-xl bg-transparent"></div>');
+                }
+                for (let d = 1; d <= daysInMonth; d++) {
+                    const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                    const entry = state.logs[key];
+                    const isSelected = key === state.selectedDate;
+
+                    let marker = '';
+                    let bgCls = 'bg-obsidian-950/75 border-obsidian-800 text-slate-200 hover:border-obsidian-700';
+                    if (entry) {
+                        if (entry.status === 'gym') {
+                            bgCls = 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200';
+                            marker = '<span class="text-[9px] font-black text-emerald-300">✓</span>';
+                        } else if (entry.status === 'rest') {
+                            bgCls = 'bg-sky-500/15 border-sky-500/40 text-sky-200';
+                            marker = '<span class="text-[9px] font-black text-sky-300">💤</span>';
+                        } else if (entry.status === 'skip') {
+                            bgCls = 'bg-rose-500/15 border-rose-500/40 text-rose-200';
+                            marker = '<span class="text-[9px] font-black text-rose-300">✕</span>';
+                        }
+                    }
+
+                    if (isSelected) {
+                        bgCls += ' ring-2 ring-emerald-400 border-emerald-300';
+                    }
+
+                    tiles.push(`
+                        <button type="button" onclick="selectDateFromCalendar('${key}')" class="h-11 rounded-xl border flex flex-col items-center justify-center leading-none gap-0.5 transition active:scale-95 ${bgCls}">
+                            <span class="text-xs font-extrabold">${d}</span>
+                            ${marker}
+                        </button>
+                    `);
+                }
+                grid.innerHTML = tiles.join('');
+            }
+
+            const listEl = document.getElementById('historyEntriesList');
+            if (listEl) {
+                const sortedKeys = Object.keys(state.logs).sort().reverse();
+                if (sortedKeys.length === 0) {
+                    listEl.innerHTML = '<p class="text-xs text-slate-400">Belum ada catatan tersimpan.</p>';
+                } else {
+                    listEl.innerHTML = sortedKeys.map(key => {
+                        const item = state.logs[key];
+                        if (!item) return '';
+                        const statusBadge = item.status === 'gym'
+                            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300">Nge-Gym</span>'
+                            : item.status === 'rest'
+                                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/20 text-sky-300">Rest Day</span>'
+                                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/20 text-rose-300">Tidak Gym</span>';
+
+                        const muscleNames = (item.muscles || [])
+                            .map(id => (MUSCLE_GROUPS.find(m => m.id === id) || {}).label)
+                            .filter(Boolean)
+                            .join(', ');
+
+                        const intakeNames = (item.intakes || [])
+                            .map(id => (INTAKE_OPTIONS.find(o => o.id === id) || {}).label)
+                            .filter(Boolean)
+                            .join(', ');
+
+                        const metaLine = item.status === 'gym'
+                            ? `${muscleNames || 'Tanpa pilihan otot'} · ${item.duration || 0} mnt · ${item.intensity || '-'}`
+                            : item.status === 'skip'
+                                ? (item.skipReason || 'Tidak ada alasan tertulis')
+                                : 'Pemulihan / Rest Day';
+
+                        return `
+                            <div class="rounded-xl bg-obsidian-950/80 border border-obsidian-800 p-3 flex items-start justify-between gap-2.5">
+                                <button type="button" onclick="selectDateFromCalendar('${key}')" class="text-left flex-1 min-w-0 space-y-1">
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <span class="text-xs font-extrabold text-white">${formatIndonesianDate(key)}</span>
+                                        ${statusBadge}
+                                    </div>
+                                    <p class="text-[11px] text-slate-300 truncate">${metaLine}</p>
+                                    ${intakeNames ? `<p class="text-[10px] font-semibold text-emerald-300">Asupan: ${intakeNames}</p>` : ''}
+                                    ${item.note ? `<p class="text-[11px] text-slate-400 line-clamp-2">"${item.note}"</p>` : ''}
+                                </button>
+                                <button type="button" onclick="deleteSingleHistoryDate('${key}')" aria-label="Hapus tanggal ini" class="px-2.5 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-[11px] font-bold text-rose-300 shrink-0 transition">
+                                    Hapus
+                                </button>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            }
+        }
+
+        function renderAllViews() {
+            renderHeaderAndWeekStrip();
+            renderLogForm();
+            renderStatsView();
+            renderCalendarAndHistory();
+        }
+
+        window.switchTab = function (tabName) {
+            state.activeTab = tabName;
+            ['log', 'stats', 'history'].forEach(t => {
+                const sec = document.getElementById(`view-${t}`);
+                const btn = document.getElementById(`tabBtn-${t}`);
+                if (sec) sec.classList.toggle('hidden', t !== tabName);
+                if (btn) {
+                    btn.className = t === tabName
+                        ? 'py-2.5 px-2 rounded-2xl text-xs font-extrabold transition flex flex-col items-center justify-center gap-1 bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/20'
+                        : 'py-2.5 px-2 rounded-2xl text-xs font-bold transition flex flex-col items-center justify-center gap-1 text-slate-300 hover:text-white hover:bg-obsidian-900';
+                }
+            });
+            renderAllViews();
+        };
+
+        window.selectDate = function (dateKey) {
+            state.selectedDate = dateKey;
+            const dt = parseDateKey(dateKey);
+            state.calendarCursor = new Date(dt.getFullYear(), dt.getMonth(), 1, 12, 0, 0, 0);
+            state.statsCursor = new Date(dt.getFullYear(), dt.getMonth(), 1, 12, 0, 0, 0);
+            loadFormFromDate(dateKey);
+            renderAllViews();
+        };
+
+        window.selectDateFromCalendar = function (dateKey) {
+            window.selectDate(dateKey);
+            window.switchTab('log');
+        };
+
+        window.jumpToToday = function () {
+            window.selectDate(todayKey);
+            showToast('Kembali ke tanggal hari ini', 'info');
+        };
+
+        window.handleDatePickerChange = function (e) {
+            if (!e.target.value) return;
+            window.selectDate(e.target.value);
+        };
+
+        window.setAttendanceStatus = function (status) {
+            state.form.status = status;
+            playTapClickSound(true);
+            updateStatusButtonsUI();
+        };
+
+        window.toggleMuscle = function (muscleId) {
+            const idx = state.form.muscles.indexOf(muscleId);
+            const activating = idx < 0;
+            if (idx >= 0) state.form.muscles.splice(idx, 1);
+            else state.form.muscles.push(muscleId);
+            playTapClickSound(activating);
+            renderMuscleGrid();
+        };
+
+        window.handleDurationChange = function (e) {
+            state.form.duration = Number(e.target.value) || 0;
+        };
+
+        window.setIntensity = function (level) {
+            state.form.intensity = level;
+            renderIntensityButtons();
+        };
+
+        window.handleSkipReasonChange = function (e) {
+            state.form.skipReason = e.target.value;
+        };
+
+        window.toggleIntake = function (intakeId) {
+            const idx = state.form.intakes.indexOf(intakeId);
+            const activating = idx < 0;
+            if (idx >= 0) state.form.intakes.splice(idx, 1);
+            else state.form.intakes.push(intakeId);
+            playTapClickSound(activating);
+            renderIntakeOptions();
+        };
+
+        window.handleNoteChange = function (e) {
+            state.form.note = e.target.value;
+        };
+
+        window.handleSaveLog = async function (e) {
+            e.preventDefault();
+            playSuccessSaveSound();
+            const targetDate = state.selectedDate;
+            state.logs[targetDate] = {
+                date: targetDate,
+                status: state.form.status,
+                muscles: state.form.status === 'gym' ? [...state.form.muscles] : [],
+                duration: state.form.status === 'gym' ? (Number(state.form.duration) || 0) : 0,
+                intensity: state.form.status === 'gym' ? state.form.intensity : '',
+                skipReason: state.form.status === 'skip' ? (state.form.skipReason || '').trim() : '',
+                intakes: [...state.form.intakes],
+                note: (state.form.note || '').trim(),
+                updatedAt: new Date().toISOString()
+            };
+
+            persistLogsLocal();
+            renderAllViews();
+            showToast(`Catatan ${formatShortIndonesianDate(targetDate)} tersimpan`, 'success');
+            await pushLogsToCloud(state.logs);
+        };
+
+        window.deleteCurrentSelectedDate = async function () {
+            const targetDate = state.selectedDate;
+            if (!state.logs[targetDate]) return;
+            delete state.logs[targetDate];
+            persistLogsLocal();
+            loadFormFromDate(targetDate);
+            renderAllViews();
+            showToast(`Catatan ${formatShortIndonesianDate(targetDate)} dihapus`, 'info');
+            await pushLogsToCloud(state.logs);
+        };
+
+        window.deleteSingleHistoryDate = async function (dateKey) {
+            if (!state.logs[dateKey]) return;
+            delete state.logs[dateKey];
+            persistLogsLocal();
+            if (state.selectedDate === dateKey) {
+                loadFormFromDate(dateKey);
+            }
+            renderAllViews();
+            showToast(`Catatan ${formatShortIndonesianDate(dateKey)} dihapus`, 'info');
+            await pushLogsToCloud(state.logs);
+        };
+
+        function openConfirmModal(title, message, onConfirm) {
+            confirmCallback = onConfirm;
+            const titleEl = document.getElementById('confirmTitle');
+            const msgEl = document.getElementById('confirmMessage');
+            const modal = document.getElementById('confirmModal');
+            const btn = document.getElementById('confirmActionBtn');
+            if (titleEl) titleEl.textContent = title;
+            if (msgEl) msgEl.textContent = message;
+            if (btn) {
+                btn.onclick = async function () {
+                    const cb = confirmCallback;
+                    window.closeConfirmModal();
+                    if (typeof cb === 'function') await cb();
+                };
+            }
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+        }
+
+        window.closeConfirmModal = function () {
+            confirmCallback = null;
+            const modal = document.getElementById('confirmModal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        };
+
+        window.confirmResetAllLogs = function () {
+            openConfirmModal(
+                'Reset Semua Catatan?',
+                'Seluruh catatan latihan yang tersimpan di perangkat dan room ini akan dihapus permanen.',
+                async function () {
+                    state.logs = {};
+                    persistLogsLocal();
+                    loadFormFromDate(state.selectedDate);
+                    renderAllViews();
+                    showToast('Semua catatan telah direset', 'info');
+                    await pushLogsToCloud(state.logs);
+                }
+            );
+        };
+
+        window.shiftStatsMonth = function (delta) {
+            state.statsCursor = new Date(
+                state.statsCursor.getFullYear(),
+                state.statsCursor.getMonth() + delta,
+                1,
+                12,
+                0,
+                0,
+                0
+            );
+            renderStatsView();
+        };
+
+        window.shiftCalendarMonth = function (delta) {
+            state.calendarCursor = new Date(
+                state.calendarCursor.getFullYear(),
+                state.calendarCursor.getMonth() + delta,
+                1,
+                12,
+                0,
+                0,
+                0
+            );
+            renderCalendarAndHistory();
+        };
+
+        window.openSyncModal = function () {
+            const modal = document.getElementById('syncModal');
+            const input = document.getElementById('syncRoomInput');
+            if (input) input.value = state.roomId;
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+        };
+
+        window.closeSyncModal = function () {
+            const modal = document.getElementById('syncModal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        };
+
+        window.saveSyncRoomFromModal = async function () {
+            const input = document.getElementById('syncRoomInput');
+            const nextRoom = normalizeRoomId(input ? input.value : state.roomId);
+            state.roomId = nextRoom;
+            try {
+                localStorage.setItem(ROOM_STORAGE_KEY, nextRoom);
+            } catch (err) {
+                // Abaikan jika gagal
+            }
+            window.closeSyncModal();
+            showToast(`Room aktif: ${nextRoom}`, 'success');
+            await pushLogsToCloud(state.logs);
+            startSyncLoop();
+        };
+
+        (function generateAppIcons() {
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = 512;
+                canvas.height = 512;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) return;
+                const grad = ctx.createLinearGradient(0, 0, 512, 512);
+                grad.addColorStop(0, '#34d399');
+                grad.addColorStop(1, '#0d9488');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.roundRect(24, 24, 464, 464, 112);
+                ctx.fill();
+
+                ctx.fillStyle = '#020617';
+                ctx.font = '900 185px Inter, system-ui, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('GC', 256, 266);
+
+                const dataUrl = canvas.toDataURL('image/png');
+                const appleIcon = document.getElementById('appleTouchIcon');
+                const favIcon = document.getElementById('appFavicon');
+                if (appleIcon) appleIcon.href = dataUrl;
+                if (favIcon) favIcon.href = dataUrl;
+            } catch (err) {
+                // Abaikan jika canvas gagal
+            }
+        })();
+
+        loadFormFromDate(state.selectedDate);
+        renderAllViews();
+        startSyncLoop();
+    </script>
+</body>
+</html></selection-tag>
