@@ -48,30 +48,6 @@
         .animate-fade-up {
             animation: fadeSlideUp 0.22s ease-out forwards;
         }
-        @keyframes iconFloat {
-            0%, 100% {
-                transform: translateY(0) scale(1);
-            }
-            50% {
-                transform: translateY(-2.5px) scale(1.07);
-            }
-        }
-        @keyframes iconPulseGlow {
-            0%, 100% {
-                transform: scale(1) rotate(0deg);
-            }
-            50% {
-                transform: scale(1.1) rotate(-3deg);
-            }
-        }
-        .icon-anim-float {
-            display: inline-flex;
-            animation: iconFloat 2.4s ease-in-out infinite;
-        }
-        .icon-anim-pulse {
-            display: inline-flex;
-            animation: iconPulseGlow 2.1s ease-in-out infinite;
-        }
         .pb-safe {
             padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
         }
@@ -137,8 +113,8 @@
                     <div class="min-w-0">
                         <div class="flex items-center gap-1.5">
                             <h1 class="text-base sm:text-lg font-black tracking-tight text-white truncate">GymCheck</h1>
-                            <span id="liveSyncBadge" class="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
-                                Live Sync
+                            <span id="liveSyncBadge" class="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0">
+                                Menghubungkan...
                             </span>
                         </div>
                         <p id="todaySubtitle" class="text-[11px] text-slate-400 mt-0.5 truncate">Memuat tanggal hari ini...</p>
@@ -393,50 +369,35 @@
     <script>
         // ==================== KONSTANTA & DATA REFERENSI ====================
         const LOGS_STORAGE_KEY = 'gymcheck_logs_v1';
-        const SESSION_STATE_KEY = 'gymcheck_session_state_v1';
         const ROOM_STORAGE_KEY = 'gymcheck_shared_room_v1';
-        const CLOUD_KV_API_BASE = 'https://keyvalue.immanuel.co/api/KeyVal';
+        const CLOUD_SYNC_API_BASE = 'https://api.restful-api.dev/objects';
 
         const MUSCLE_GROUPS = [
-            'Chest', 'Shoulder', 'Back', 'Biceps', 'Triceps',
-            'Arm', 'Core', 'Legday', 'Traps', 'ABS'
+            { id: 'chest', label: 'Chest', icon: '🏋️' },
+            { id: 'back', label: 'Back', icon: '🦾' },
+            { id: 'shoulder', label: 'Shoulder', icon: '💪' },
+            { id: 'biceps', label: 'Biceps', icon: '🔥' },
+            { id: 'triceps', label: 'Triceps', icon: '⚡' },
+            { id: 'legs', label: 'Leg / Squat', icon: '🦵' },
+            { id: 'core', label: 'Core / Abs', icon: '🎯' },
+            { id: 'cardio', label: 'Cardio', icon: '🏃' }
         ];
 
-        const MUSCLE_ICONS = {
-            Chest: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9c0-2 2-3 4-3h8c2 0 4 1 4 3v4c0 3-3 5-8 5s-8-2-8-5V9z"/><path d="M12 6v12"/></svg>`,
-            Shoulder: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6"/><path d="M7 14v4"/><path d="M17 14v4"/></svg>`,
-            Back: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5l6 4 6-4"/><path d="M7 10l5 4 5-4"/><path d="M12 4v16"/></svg>`,
-            Biceps: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 16c-1.5-2-1-6 2-8 2-1.3 4.5-.5 5.5 1.5l1.5-1.5c1.5 1.5 2 4.5.5 6.5-1.5 2-5.5 3-9.5 1.5z"/></svg>`,
-            Triceps: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 6l-6 6v6"/><path d="M13 9c2.5 1 4 3.5 3 6"/></svg>`,
-            Arm: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17h12"/><path d="M8 17V9l4-3 4 3v8"/></svg>`,
-            Core: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/></svg>`,
-            Legday: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v7l-2 9"/><path d="M15 4v7l2 9"/></svg>`,
-            Traps: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16l6-7h6l6 7"/><path d="M9 9V5h6v4"/></svg>`,
-            ABS: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="4" width="10" height="16" rx="2"/><path d="M12 4v16"/><path d="M7 9.5h10"/><path d="M7 14.5h10"/></svg>`
-        };
+        const INTENSITY_OPTIONS = ['Ringan', 'Sedang', 'Berat'];
 
         const INTAKE_OPTIONS = [
-            {
-                name: 'Geiner',
-                icon: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10l-1 15a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2L7 4z"/><path d="M6 4h12"/><path d="M9 2h6"/><path d="M7.5 10h9"/></svg>`
-            },
-            {
-                name: 'Alpukat Dancow',
-                icon: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l-1.5 13a2 2 0 0 1-2 1.8h-5a2 2 0 0 1-2-1.8L6 7z"/><path d="M5 7h14"/><path d="M15 3l-2 4"/><path d="M9.5 13.5a2.5 2.5 0 0 0 5 0c0-1.8-2.5-3.8-2.5-3.8s-2.5 2-2.5 3.8z"/></svg>`
-            }
+            { id: 'creatine', label: 'Creatine', icon: '⚡' },
+            { id: 'whey', label: 'Whey Protein', icon: '🥤' }
         ];
-
-        const INTENSITY_LEVELS = ['Ringan', 'Pas', 'Berat'];
 
         const MONTH_NAMES_ID = [
             'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
             'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
         ];
 
-        const DAY_SHORT_ID = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
-        const DAY_FULL_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+        const DAY_NAMES_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
-        function getTodayLocalISO() {
+        function getTodayIsoDate() {
             const now = new Date();
             const y = now.getFullYear();
             const m = String(now.getMonth() + 1).padStart(2, '0');
@@ -447,8 +408,7 @@
         function loadLogsFromStorage() {
             try {
                 const raw = localStorage.getItem(LOGS_STORAGE_KEY);
-                if (!raw) return {};
-                const parsed = JSON.parse(raw);
+                const parsed = raw ? JSON.parse(raw) : {};
                 return parsed && typeof parsed === 'object' ? parsed : {};
             } catch (err) {
                 return {};
@@ -457,220 +417,640 @@
 
         function saveLogsToStorage() {
             try {
-                localStorage.setItem(LOGS_STORAGE_KEY, JSON.stringify(state.logs));
+                localStorage.setItem(LOGS_STORAGE_KEY, JSON.stringify(state.logs || {}));
             } catch (err) {
-                // Abaikan jika penyimpanan penuh
+                // Abaikan error penyimpanan lokal
             }
         }
 
-        function loadSessionState() {
+        function loadSavedRoomId() {
             try {
-                const raw = localStorage.getItem(SESSION_STATE_KEY);
-                if (!raw) return null;
-                const parsed = JSON.parse(raw);
-                return parsed && typeof parsed === 'object' ? parsed : null;
+                const saved = localStorage.getItem(ROOM_STORAGE_KEY);
+                return saved && saved.trim() ? saved.trim() : 'gymcheck-utama-room';
             } catch (err) {
-                return null;
+                return 'gymcheck-utama-room';
             }
         }
 
-        const todayISO = getTodayLocalISO();
-        const [todayY, todayM] = todayISO.split('-').map(Number);
-        const savedSession = loadSessionState();
+        function saveRoomIdToStorage(roomKey) {
+            try {
+                localStorage.setItem(ROOM_STORAGE_KEY, roomKey);
+            } catch (err) {
+                // Abaikan error penyimpanan lokal
+            }
+        }
 
+        const todayIso = getTodayIsoDate();
         const state = {
-            activeTab: savedSession && savedSession.activeTab ? savedSession.activeTab : 'log',
-            selectedDate: savedSession && savedSession.selectedDate ? savedSession.selectedDate : todayISO,
-            statsYear: savedSession && typeof savedSession.statsYear === 'number' ? savedSession.statsYear : todayY,
-            statsMonth: savedSession && typeof savedSession.statsMonth === 'number' ? savedSession.statsMonth : todayM - 1,
-            calendarYear: savedSession && typeof savedSession.calendarYear === 'number' ? savedSession.calendarYear : todayY,
-            calendarMonth: savedSession && typeof savedSession.calendarMonth === 'number' ? savedSession.calendarMonth : todayM - 1,
-            roomId: localStorage.getItem(ROOM_STORAGE_KEY) || 'gymcheck-utama-room',
+            todayDate: todayIso,
+            selectedDate: todayIso,
+            activeTab: 'log',
+            statsRefDate: todayIso,
+            calendarYear: Number(todayIso.slice(0, 4)),
+            calendarMonth: Number(todayIso.slice(5, 7)) - 1,
+            roomId: loadSavedRoomId(),
             logs: loadLogsFromStorage(),
             form: {
-                status: savedSession && savedSession.form && savedSession.form.status ? savedSession.form.status : 'gym',
-                muscles: savedSession && savedSession.form && Array.isArray(savedSession.form.muscles) ? [...savedSession.form.muscles] : [],
-                duration: savedSession && savedSession.form && typeof savedSession.form.duration === 'string' ? savedSession.form.duration : '',
-                intensity: savedSession && savedSession.form && savedSession.form.intensity ? savedSession.form.intensity : 'Pas',
-                intakes: savedSession && savedSession.form && Array.isArray(savedSession.form.intakes) ? [...savedSession.form.intakes] : [],
-                skipReason: savedSession && savedSession.form && typeof savedSession.form.skipReason === 'string' ? savedSession.form.skipReason : '',
-                note: savedSession && savedSession.form && typeof savedSession.form.note === 'string' ? savedSession.form.note : ''
+                status: 'gym',
+                muscles: [],
+                duration: 60,
+                intensity: 'Sedang',
+                skipReason: '',
+                intakes: [],
+                note: ''
             }
         };
 
-        let pendingConfirmCallback = null;
-        let sharedAudioCtx = null;
-
-        function getSharedAudioContext() {
-            try {
-                const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                if (!AudioCtx) return null;
-                if (!sharedAudioCtx) {
-                    sharedAudioCtx = new AudioCtx();
-                }
-                if (sharedAudioCtx.state === 'suspended') {
-                    sharedAudioCtx.resume().catch(() => {});
-                }
-                return sharedAudioCtx;
-            } catch (err) {
-                return null;
-            }
-        }
-
-        // ==================== LOGO GC HOME SCREEN IPHONE ====================
-        function generateAppleHomeScreenIcon() {
-            try {
-                const size = 512;
-                const canvas = document.createElement('canvas');
-                canvas.width = size;
-                canvas.height = size;
-                const ctx = canvas.getContext('2d');
-                if (!ctx) return;
-
-                const grad = ctx.createLinearGradient(0, 0, size, size);
-                grad.addColorStop(0, '#34d399');
-                grad.addColorStop(1, '#0d9488');
-                ctx.fillStyle = grad;
-                ctx.fillRect(0, 0, size, size);
-
-                ctx.fillStyle = '#070b14';
-                ctx.font = '900 220px Inter, system-ui, -apple-system, sans-serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText('GC', size / 2, size / 2 + 12);
-
-                const dataUrl = canvas.toDataURL('image/png');
-                const appleIcon = document.getElementById('appleTouchIcon');
-                const favicon = document.getElementById('appFavicon');
-                if (appleIcon) appleIcon.href = dataUrl;
-                if (favicon) favicon.href = dataUrl;
-            } catch (err) {
-                // Abaikan jika gagal
-            }
-        }
-
-        // ==================== SUARA DENTING SIMPAN CATATAN ====================
-        function playChimeSound() {
-            try {
-                const ctx = getSharedAudioContext();
-                if (!ctx) return;
-
-                const triggerNotes = () => {
-                    const now = ctx.currentTime;
-                    const notes = [880, 1318.5, 1760];
-                    notes.forEach((freq, idx) => {
-                        const osc = ctx.createOscillator();
-                        const gain = ctx.createGain();
-                        osc.type = 'sine';
-                        osc.frequency.setValueAtTime(freq, now + idx * 0.085);
-                        gain.gain.setValueAtTime(0.001, now + idx * 0.085);
-                        gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.085 + 0.02);
-                        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.085 + 0.55);
-                        osc.connect(gain);
-                        gain.connect(ctx.destination);
-                        osc.start(now + idx * 0.085);
-                        osc.stop(now + idx * 0.085 + 0.58);
-                    });
-                };
-
-                if (ctx.state === 'suspended') {
-                    ctx.resume().then(triggerNotes).catch(triggerNotes);
-                } else {
-                    triggerNotes();
-                }
-            } catch (err) {
-                // Abaikan jika audio diblokir browser
-            }
-        }
-
-        // ==================== UTILITAS TANGGAL & TOAST ====================
-        function parseLocalISO(isoStr) {
-            const [y, m, d] = isoStr.split('-').map(Number);
-            return new Date(y, m - 1, d);
-        }
-
-        function formatLocalISO(dateObj) {
-            const y = dateObj.getFullYear();
-            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-            const d = String(dateObj.getDate()).padStart(2, '0');
-            return `${y}-${m}-${d}`;
-        }
-
-        function formatIndonesianDate(isoStr) {
-            const d = parseLocalISO(isoStr);
-            return `${DAY_FULL_ID[d.getDay()]}, ${d.getDate()} ${MONTH_NAMES_ID[d.getMonth()]} ${d.getFullYear()}`;
-        }
-
-        function getYearMonthKey(year, monthZeroIndexed) {
-            return `${year}-${String(monthZeroIndexed + 1).padStart(2, '0')}`;
-        }
-
-        function getMondayToSundayRange(isoStr) {
-            const d = parseLocalISO(isoStr);
-            const dayOfWeek = d.getDay();
-            const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-            const monday = new Date(d);
-            monday.setDate(d.getDate() + diffToMonday);
-
-            const dates = [];
-            for (let i = 0; i < 7; i++) {
-                const cur = new Date(monday);
-                cur.setDate(monday.getDate() + i);
-                dates.push(formatLocalISO(cur));
-            }
-            return { startISO: dates[0], endISO: dates[6], dates };
-        }
-
-        function diffDaysBetweenISO(fromISO, toISO) {
-            const a = parseLocalISO(fromISO);
-            const b = parseLocalISO(toISO);
-            return Math.round((b - a) / (1000 * 60 * 60 * 24));
-        }
-
-        function escapeHtml(text) {
-            return String(text || '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
-        }
+        let confirmCallback = null;
+        let pollTimer = null;
 
         function showToast(message, type = 'info') {
             const container = document.getElementById('toastContainer');
             if (!container) return;
-            const colors = {
-                success: 'bg-emerald-500/95 text-slate-950 border-emerald-300',
-                error: 'bg-rose-500/95 text-white border-rose-300',
-                info: 'bg-sky-500/95 text-slate-950 border-sky-300'
-            };
             const toast = document.createElement('div');
-            toast.className = `pointer-events-auto rounded-2xl border px-4 py-3 text-xs sm:text-sm font-extrabold shadow-xl animate-fade-up ${colors[type] || colors.info}`;
-            toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+            const palette = type === 'success'
+                ? 'bg-emerald-500/95 text-slate-950 border-emerald-300'
+                : type === 'error'
+                    ? 'bg-rose-500/95 text-white border-rose-300'
+                    : 'bg-obsidian-850/95 text-white border-obsidian-700';
+            toast.className = `rounded-xl border px-4 py-2.5 text-xs font-extrabold shadow-xl animate-fade-up ${palette}`;
+            toast.textContent = message;
             container.appendChild(toast);
-
             setTimeout(() => {
-                toast.style.opacity = '0';
-                toast.style.transition = 'opacity 0.2s ease';
-                setTimeout(() => toast.remove(), 220);
-            }, 2400);
+                toast.remove();
+            }, 2600);
         }
 
-        function saveSessionState() {
-            try {
-                localStorage.setItem(SESSION_STATE_KEY, JSON.stringify({
-                    activeTab: state.activeTab,
-                    selectedDate: state.selectedDate,
-                    statsYear: state.statsYear,
-                    statsMonth: state.statsMonth,
-                    calendarYear: state.calendarYear,
-                    calendarMonth: state.calendarMonth,
-                    form: state.form
-                }));
-            } catch (err) {
-                // Abaikan jika penyimpanan penuh
+        function openConfirmModal(title, message, onConfirm) {
+            const modal = document.getElementById('confirmModal');
+            const titleEl = document.getElementById('confirmTitle');
+            const msgEl = document.getElementById('confirmMessage');
+            const btn = document.getElementById('confirmActionBtn');
+            if (titleEl) titleEl.textContent = title;
+            if (msgEl) msgEl.textContent = message;
+            confirmCallback = onConfirm;
+            if (btn) {
+                btn.onclick = () => {
+                    const fn = confirmCallback;
+                    closeConfirmModal();
+                    if (typeof fn === 'function') fn();
+                };
+            }
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
             }
         }
+
+        window.closeConfirmModal = function () {
+            const modal = document.getElementById('confirmModal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+            confirmCallback = null;
+        };
+
+        function formatDateIndonesian(isoDate) {
+            if (!isoDate || typeof isoDate !== 'string') return '-';
+            const parts = isoDate.split('-').map(Number);
+            if (parts.length !== 3) return isoDate;
+            const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+            const dayName = DAY_NAMES_ID[dt.getDay()] || '';
+            return `${dayName}, ${parts[2]} ${MONTH_NAMES_ID[parts[1] - 1]} ${parts[0]}`;
+        }
+
+        function getMondayOfWeek(isoDate) {
+            const [y, m, d] = isoDate.split('-').map(Number);
+            const dt = new Date(y, m - 1, d);
+            const day = dt.getDay();
+            const diff = day === 0 ? -6 : 1 - day;
+            dt.setDate(dt.getDate() + diff);
+            const cy = dt.getFullYear();
+            const cm = String(dt.getMonth() + 1).padStart(2, '0');
+            const cd = String(dt.getDate()).padStart(2, '0');
+            return `${cy}-${cm}-${cd}`;
+        }
+
+        function getWeekDates(isoDate) {
+            const mondayIso = getMondayOfWeek(isoDate);
+            const [y, m, d] = mondayIso.split('-').map(Number);
+            const labels = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+            const result = [];
+            for (let i = 0; i < 7; i++) {
+                const dt = new Date(y, m - 1, d + i);
+                const cy = dt.getFullYear();
+                const cm = String(dt.getMonth() + 1).padStart(2, '0');
+                const cd = String(dt.getDate()).padStart(2, '0');
+                result.push({
+                    iso: `${cy}-${cm}-${cd}`,
+                    label: labels[i],
+                    dayNum: dt.getDate()
+                });
+            }
+            return result;
+        }
+
+        function renderWeekStrip() {
+            const todaySub = document.getElementById('todaySubtitle');
+            const selBadge = document.getElementById('selectedDateBadge');
+            const strip = document.getElementById('weekStrip');
+            if (todaySub) todaySub.textContent = `Hari ini: ${formatDateIndonesian(state.todayDate)}`;
+            if (selBadge) selBadge.textContent = formatDateIndonesian(state.selectedDate);
+            if (!strip) return;
+
+            const weekDays = getWeekDates(state.selectedDate);
+            strip.innerHTML = weekDays.map(day => {
+                const isSelected = day.iso === state.selectedDate;
+                const entry = state.logs[day.iso];
+                let dotHtml = `<span class="w-3 h-3 rounded-full border border-obsidian-700 inline-block"></span>`;
+                if (entry) {
+                    if (entry.status === 'gym') {
+                        dotHtml = `<span class="w-3.5 h-3.5 rounded-full bg-emerald-400 text-slate-950 text-[9px] font-black inline-flex items-center justify-center">✓</span>`;
+                    } else if (entry.status === 'rest') {
+                        dotHtml = `<span class="text-[11px] leading-none">💤</span>`;
+                    } else if (entry.status === 'skip') {
+                        dotHtml = `<span class="w-3.5 h-3.5 rounded-full bg-rose-400 text-slate-950 text-[9px] font-black inline-flex items-center justify-center">✕</span>`;
+                    }
+                }
+
+                const btnClass = isSelected
+                    ? 'bg-emerald-400/15 border-emerald-400 text-white shadow-sm'
+                    : 'bg-obsidian-950/70 border-obsidian-800 text-slate-300 hover:border-obsidian-700';
+
+                return `
+                    <button type="button" onclick="selectDate('${day.iso}')" class="rounded-xl border p-1.5 flex flex-col items-center justify-between gap-1 transition active:scale-95 ${btnClass}">
+                        <span class="text-[10px] font-bold ${isSelected ? 'text-emerald-300' : 'text-slate-400'}">${day.label}</span>
+                        <span class="text-xs font-extrabold">${day.dayNum}</span>
+                        <div class="h-4 flex items-center justify-center">${dotHtml}</div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderMuscleGrid() {
+            const grid = document.getElementById('muscleGrid');
+            const countEl = document.getElementById('selectedMusclesCount');
+            if (countEl) countEl.textContent = `${state.form.muscles.length} dipilih`;
+            if (!grid) return;
+
+            grid.innerHTML = MUSCLE_GROUPS.map(m => {
+                const active = state.form.muscles.includes(m.id);
+                const cls = active
+                    ? 'bg-emerald-400/20 border-emerald-400 text-emerald-200 shadow-sm'
+                    : 'bg-obsidian-950/80 border-obsidian-800 text-slate-300 hover:border-obsidian-700';
+                return `
+                    <button type="button" onclick="toggleMuscle('${m.id}')" class="py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center gap-2 transition active:scale-95 ${cls}">
+                        <span>${m.icon}</span>
+                        <span class="truncate">${m.label}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderIntensityButtons() {
+            const container = document.getElementById('intensityButtons');
+            if (!container) return;
+            container.innerHTML = INTENSITY_OPTIONS.map(level => {
+                const active = state.form.intensity === level;
+                const cls = active
+                    ? 'bg-emerald-400 text-slate-950 border-emerald-300 font-black'
+                    : 'bg-obsidian-950/80 text-slate-300 border-obsidian-800 font-bold hover:border-obsidian-700';
+                return `
+                    <button type="button" onclick="setIntensity('${level}')" class="py-2.5 px-2 rounded-xl border text-xs transition active:scale-95 ${cls}">
+                        ${level}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderIntakeOptions() {
+            const grid = document.getElementById('intakeOptionsGrid');
+            if (!grid) return;
+            grid.innerHTML = INTAKE_OPTIONS.map(item => {
+                const active = state.form.intakes.includes(item.id);
+                const cls = active
+                    ? 'bg-emerald-400/20 border-emerald-400 text-emerald-200'
+                    : 'bg-obsidian-950/80 border-obsidian-800 text-slate-300 hover:border-obsidian-700';
+                return `
+                    <button type="button" onclick="toggleIntake('${item.id}')" class="py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 transition active:scale-95 ${cls}">
+                        <span class="flex items-center gap-2">
+                            <span>${item.icon}</span>
+                            <span>${item.label}</span>
+                        </span>
+                        <span class="text-xs">${active ? '✓' : '+'}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function updateStatusButtonsUI() {
+            const statuses = ['gym', 'skip', 'rest'];
+            statuses.forEach(st => {
+                const btn = document.getElementById(`statusBtn-${st}`);
+                if (!btn) return;
+                const active = state.form.status === st;
+                if (active) {
+                    if (st === 'gym') {
+                        btn.className = 'py-3 px-2 rounded-xl border text-xs font-extrabold transition active:scale-95 flex flex-col items-center justify-center gap-1 bg-emerald-400 text-slate-950 border-emerald-300 shadow-md shadow-emerald-500/15';
+                    } else if (st === 'skip') {
+                        btn.className = 'py-3 px-2 rounded-xl border text-xs font-extrabold transition active:scale-95 flex flex-col items-center justify-center gap-1 bg-rose-500 text-white border-rose-400 shadow-md shadow-rose-500/15';
+                    } else {
+                        btn.className = 'py-3 px-2 rounded-xl border text-xs font-extrabold transition active:scale-95 flex flex-col items-center justify-center gap-1 bg-sky-400 text-slate-950 border-sky-300 shadow-md shadow-sky-500/15';
+                    }
+                } else {
+                    btn.className = 'py-3 px-2 rounded-xl border text-xs font-extrabold transition active:scale-95 flex flex-col items-center justify-center gap-1 bg-obsidian-850 text-slate-200 border-obsidian-700';
+                }
+            });
+
+            const gymBlock = document.getElementById('gymDetailsBlock');
+            const skipBlock = document.getElementById('skipReasonBlock');
+            if (gymBlock) {
+                if (state.form.status === 'gym') gymBlock.classList.remove('hidden');
+                else gymBlock.classList.add('hidden');
+            }
+            if (skipBlock) {
+                if (state.form.status === 'skip') skipBlock.classList.remove('hidden');
+                else skipBlock.classList.add('hidden');
+            }
+        }
+
+        function syncFormWithDate(isoDate) {
+            const dateInput = document.getElementById('logDateInput');
+            if (dateInput) dateInput.value = isoDate;
+
+            const existing = state.logs[isoDate];
+            const banner = document.getElementById('alreadyLoggedBanner');
+            const delBtn = document.getElementById('deleteCurrentDateBtn');
+
+            if (existing) {
+                state.form = {
+                    status: existing.status || 'gym',
+                    muscles: Array.isArray(existing.muscles) ? [...existing.muscles] : [],
+                    duration: existing.duration !== undefined ? existing.duration : 60,
+                    intensity: existing.intensity || 'Sedang',
+                    skipReason: existing.skipReason || '',
+                    intakes: Array.isArray(existing.intakes) ? [...existing.intakes] : [],
+                    note: existing.note || ''
+                };
+                if (banner) banner.classList.remove('hidden');
+                if (delBtn) delBtn.classList.remove('hidden');
+            } else {
+                state.form = {
+                    status: 'gym',
+                    muscles: [],
+                    duration: 60,
+                    intensity: 'Sedang',
+                    skipReason: '',
+                    intakes: [],
+                    note: ''
+                };
+                if (banner) banner.classList.add('hidden');
+                if (delBtn) delBtn.classList.add('hidden');
+            }
+
+            const durationInput = document.getElementById('durationInput');
+            const skipInput = document.getElementById('skipReasonInput');
+            const noteInput = document.getElementById('noteInput');
+            if (durationInput) durationInput.value = state.form.duration;
+            if (skipInput) skipInput.value = state.form.skipReason;
+            if (noteInput) noteInput.value = state.form.note;
+
+            updateStatusButtonsUI();
+            renderMuscleGrid();
+            renderIntensityButtons();
+            renderIntakeOptions();
+        }
+
+        window.selectDate = function (isoDate) {
+            state.selectedDate = isoDate;
+            state.statsRefDate = isoDate;
+            const [y, m] = isoDate.split('-').map(Number);
+            state.calendarYear = y;
+            state.calendarMonth = m - 1;
+            renderWeekStrip();
+            syncFormWithDate(isoDate);
+            if (state.activeTab === 'stats') renderStats();
+            if (state.activeTab === 'history') renderHistory();
+        };
+
+        window.jumpToToday = function () {
+            window.selectDate(state.todayDate);
+        };
+
+        window.handleDatePickerChange = function (e) {
+            if (e.target.value) {
+                window.selectDate(e.target.value);
+            }
+        };
+
+        window.setAttendanceStatus = function (status) {
+            state.form.status = status;
+            updateStatusButtonsUI();
+        };
+
+        window.toggleMuscle = function (muscleId) {
+            const idx = state.form.muscles.indexOf(muscleId);
+            if (idx >= 0) state.form.muscles.splice(idx, 1);
+            else state.form.muscles.push(muscleId);
+            renderMuscleGrid();
+        };
+
+        window.handleDurationChange = function (e) {
+            state.form.duration = Number(e.target.value) || 0;
+        };
+
+        window.setIntensity = function (level) {
+            state.form.intensity = level;
+            renderIntensityButtons();
+        };
+
+        window.handleSkipReasonChange = function (e) {
+            state.form.skipReason = e.target.value;
+        };
+
+        window.toggleIntake = function (intakeId) {
+            const idx = state.form.intakes.indexOf(intakeId);
+            if (idx >= 0) state.form.intakes.splice(idx, 1);
+            else state.form.intakes.push(intakeId);
+            renderIntakeOptions();
+        };
+
+        window.handleNoteChange = function (e) {
+            state.form.note = e.target.value;
+        };
+
+        window.handleSaveLog = async function (e) {
+            e.preventDefault();
+            const targetDate = state.selectedDate;
+            state.logs[targetDate] = {
+                date: targetDate,
+                status: state.form.status,
+                muscles: state.form.status === 'gym' ? [...state.form.muscles] : [],
+                duration: state.form.status === 'gym' ? (Number(state.form.duration) || 0) : 0,
+                intensity: state.form.status === 'gym' ? state.form.intensity : '',
+                skipReason: state.form.status === 'skip' ? state.form.skipReason.trim() : '',
+                intakes: [...state.form.intakes],
+                note: state.form.note.trim(),
+                updatedAt: new Date().toISOString()
+            };
+
+            saveLogsToStorage();
+            syncFormWithDate(targetDate);
+            renderWeekStrip();
+            showToast('Catatan tersimpan & dikirim real-time!', 'success');
+            await pushLogsToCloudRoom();
+        };
+
+        window.deleteCurrentSelectedDate = function () {
+            const targetDate = state.selectedDate;
+            if (!state.logs[targetDate]) return;
+            openConfirmModal(
+                'Hapus Catatan',
+                `Hapus catatan untuk tanggal ${formatDateIndonesian(targetDate)}?`,
+                async () => {
+                    delete state.logs[targetDate];
+                    saveLogsToStorage();
+                    syncFormWithDate(targetDate);
+                    renderWeekStrip();
+                    if (state.activeTab === 'stats') renderStats();
+                    if (state.activeTab === 'history') renderHistory();
+                    showToast('Catatan dihapus & disinkronkan.', 'info');
+                    await pushLogsToCloudRoom();
+                }
+            );
+        };
+
+        function renderStats() {
+            const monthLabelEl = document.getElementById('statsMonthLabel');
+            const refInfoEl = document.getElementById('statsReferenceDateInfo');
+            const summaryCardsEl = document.getElementById('monthlySummaryCards');
+            const muscleListEl = document.getElementById('muscleStatsList');
+            const allMonthsEl = document.getElementById('allMonthsBreakdown');
+
+            const [ry, rm] = state.statsRefDate.split('-').map(Number);
+            if (monthLabelEl) monthLabelEl.textContent = `${MONTH_NAMES_ID[rm - 1]} ${ry}`;
+            if (refInfoEl) refInfoEl.textContent = `Acuan: ${formatDateIndonesian(state.statsRefDate)}`;
+
+            const prefix = `${ry}-${String(rm).padStart(2, '0')}-`;
+            const weekDates = new Set(getWeekDates(state.statsRefDate).map(d => d.iso));
+
+            let gymCount = 0;
+            let restCount = 0;
+            let skipCount = 0;
+            let totalMinutes = 0;
+            const monthMuscleCounts = {};
+            const weekMuscleCounts = {};
+            const monthAggregates = {};
+
+            MUSCLE_GROUPS.forEach(m => {
+                monthMuscleCounts[m.id] = 0;
+                weekMuscleCounts[m.id] = 0;
+            });
+
+            Object.entries(state.logs || {}).forEach(([dateKey, entry]) => {
+                if (!entry) return;
+                const ym = dateKey.slice(0, 7);
+                if (!monthAggregates[ym]) monthAggregates[ym] = { gym: 0, rest: 0, skip: 0 };
+                if (entry.status === 'gym') monthAggregates[ym].gym += 1;
+                else if (entry.status === 'rest') monthAggregates[ym].rest += 1;
+                else if (entry.status === 'skip') monthAggregates[ym].skip += 1;
+
+                if (dateKey.startsWith(prefix)) {
+                    if (entry.status === 'gym') {
+                        gymCount += 1;
+                        totalMinutes += Number(entry.duration) || 0;
+                    } else if (entry.status === 'rest') {
+                        restCount += 1;
+                    } else if (entry.status === 'skip') {
+                        skipCount += 1;
+                    }
+                    (entry.muscles || []).forEach(mId => {
+                        if (monthMuscleCounts[mId] !== undefined) monthMuscleCounts[mId] += 1;
+                    });
+                }
+
+                if (weekDates.has(dateKey) && entry.status === 'gym') {
+                    (entry.muscles || []).forEach(mId => {
+                        if (weekMuscleCounts[mId] !== undefined) weekMuscleCounts[mId] += 1;
+                    });
+                }
+            });
+
+            if (summaryCardsEl) {
+                summaryCardsEl.innerHTML = `
+                    <div class="rounded-2xl bg-obsidian-900 border border-obsidian-800 p-3.5">
+                        <div class="text-[11px] font-bold text-slate-400">Sesi Nge-Gym</div>
+                        <div class="text-xl font-black text-emerald-400 mt-1">${gymCount} hari</div>
+                    </div>
+                    <div class="rounded-2xl bg-obsidian-900 border border-obsidian-800 p-3.5">
+                        <div class="text-[11px] font-bold text-slate-400">Total Durasi</div>
+                        <div class="text-xl font-black text-white mt-1">${totalMinutes} mnt</div>
+                    </div>
+                    <div class="rounded-2xl bg-obsidian-900 border border-obsidian-800 p-3.5">
+                        <div class="text-[11px] font-bold text-slate-400">Rest Day</div>
+                        <div class="text-xl font-black text-sky-400 mt-1">${restCount} hari</div>
+                    </div>
+                    <div class="rounded-2xl bg-obsidian-900 border border-obsidian-800 p-3.5">
+                        <div class="text-[11px] font-bold text-slate-400">Tidak Gym</div>
+                        <div class="text-xl font-black text-rose-400 mt-1">${skipCount} hari</div>
+                    </div>
+                `;
+            }
+
+            if (muscleListEl) {
+                muscleListEl.innerHTML = MUSCLE_GROUPS.map(m => `
+                    <div class="rounded-xl bg-obsidian-950/70 border border-obsidian-800 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 text-xs font-extrabold text-white">
+                            <span>${m.icon}</span>
+                            <span>${m.label}</span>
+                        </div>
+                        <div class="text-right text-[11px]">
+                            <span class="text-emerald-300 font-bold">Bulan: ${monthMuscleCounts[m.id] || 0}x</span>
+                            <span class="text-slate-500 mx-1">•</span>
+                            <span class="text-slate-300 font-semibold">Minggu ini: ${weekMuscleCounts[m.id] || 0}x</span>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            if (allMonthsEl) {
+                const sortedMonths = Object.keys(monthAggregates).sort().reverse();
+                if (sortedMonths.length === 0) {
+                    allMonthsEl.innerHTML = `<p class="text-xs text-slate-400">Belum ada data rekap bulanan.</p>`;
+                } else {
+                    allMonthsEl.innerHTML = sortedMonths.map(ym => {
+                        const [my, mm] = ym.split('-').map(Number);
+                        const agg = monthAggregates[ym];
+                        return `
+                            <div class="rounded-xl bg-obsidian-950/70 border border-obsidian-800 px-3.5 py-2.5 flex items-center justify-between text-xs">
+                                <span class="font-extrabold text-white">${MONTH_NAMES_ID[mm - 1]} ${my}</span>
+                                <span class="text-slate-300 font-semibold">Gym: <b class="text-emerald-400">${agg.gym}</b> • Rest: <b class="text-sky-400">${agg.rest}</b> • Skip: <b class="text-rose-400">${agg.skip}</b></span>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            }
+        }
+
+        window.shiftStatsMonth = function (delta) {
+            const [y, m] = state.statsRefDate.split('-').map(Number);
+            const dt = new Date(y, (m - 1) + delta, 1);
+            state.statsRefDate = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-01`;
+            renderStats();
+        };
+
+        function renderHistory() {
+            const titleEl = document.getElementById('calendarMonthTitle');
+            const gridEl = document.getElementById('calendarGrid');
+            const listEl = document.getElementById('historyEntriesList');
+            if (titleEl) titleEl.textContent = `${MONTH_NAMES_ID[state.calendarMonth]} ${state.calendarYear}`;
+
+            if (gridEl) {
+                const firstDay = new Date(state.calendarYear, state.calendarMonth, 1);
+                const daysInMonth = new Date(state.calendarYear, state.calendarMonth + 1, 0).getDate();
+                const startOffset = firstDay.getDay() === 0 ? 6 : firstDay.getDay() - 1;
+                const cells = [];
+                for (let i = 0; i < startOffset; i++) cells.push(`<div></div>`);
+
+                for (let day = 1; day <= daysInMonth; day++) {
+                    const iso = `${state.calendarYear}-${String(state.calendarMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                    const entry = state.logs[iso];
+                    const isSelected = iso === state.selectedDate;
+                    let indicator = '';
+                    if (entry) {
+                        if (entry.status === 'gym') indicator = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span>`;
+                        else if (entry.status === 'rest') indicator = `<span class="w-2 h-2 rounded-full bg-sky-400"></span>`;
+                        else if (entry.status === 'skip') indicator = `<span class="w-2 h-2 rounded-full bg-rose-400"></span>`;
+                    }
+                    const cls = isSelected
+                        ? 'bg-emerald-400 text-slate-950 font-black border-emerald-300'
+                        : 'bg-obsidian-950/70 text-slate-200 border-obsidian-800 hover:border-obsidian-700';
+                    cells.push(`
+                        <button type="button" onclick="selectDateFromHistory('${iso}')" class="h-11 rounded-xl border flex flex-col items-center justify-center gap-1 text-xs font-bold transition active:scale-95 ${cls}">
+                            <span>${day}</span>
+                            <div class="h-2 flex items-center justify-center">${indicator}</div>
+                        </button>
+                    `);
+                }
+                gridEl.innerHTML = cells.join('');
+            }
+
+            if (listEl) {
+                const entries = Object.values(state.logs || {}).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+                if (entries.length === 0) {
+                    listEl.innerHTML = `<p class="text-xs text-slate-400">Belum ada catatan tersimpan.</p>`;
+                } else {
+                    listEl.innerHTML = entries.map(entry => {
+                        const statusLabel = entry.status === 'gym' ? 'Nge-Gym' : entry.status === 'rest' ? 'Rest Day' : 'Tidak Gym';
+                        const badgeCls = entry.status === 'gym'
+                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                            : entry.status === 'rest'
+                                ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+                                : 'bg-rose-500/15 text-rose-300 border-rose-500/30';
+                        return `
+                            <div onclick="selectDateFromHistory('${entry.date}')" class="cursor-pointer rounded-xl bg-obsidian-950/70 border border-obsidian-800 hover:border-obsidian-700 p-3 flex items-center justify-between gap-2">
+                                <div>
+                                    <div class="text-xs font-extrabold text-white">${formatDateIndonesian(entry.date)}</div>
+                                    <div class="text-[11px] text-slate-400 mt-0.5">${entry.note || (entry.muscles || []).join(', ') || '-'}</div>
+                                </div>
+                                <span class="text-[10px] font-bold px-2.5 py-1 rounded-full border shrink-0 ${badgeCls}">${statusLabel}</span>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            }
+        }
+
+        window.selectDateFromHistory = function (isoDate) {
+            window.selectDate(isoDate);
+            window.switchTab('log');
+        };
+
+        window.shiftCalendarMonth = function (delta) {
+            const dt = new Date(state.calendarYear, state.calendarMonth + delta, 1);
+            state.calendarYear = dt.getFullYear();
+            state.calendarMonth = dt.getMonth();
+            renderHistory();
+        };
+
+        window.confirmResetAllLogs = function () {
+            openConfirmModal(
+                'Reset Semua Catatan',
+                'Semua riwayat catatan latihan akan dihapus permanen. Lanjutkan?',
+                async () => {
+                    state.logs = {};
+                    saveLogsToStorage();
+                    syncFormWithDate(state.selectedDate);
+                    renderWeekStrip();
+                    renderStats();
+                    renderHistory();
+                    showToast('Semua catatan telah direset.', 'info');
+                    await pushLogsToCloudRoom();
+                }
+            );
+        };
+
+        window.switchTab = function (tabName) {
+            state.activeTab = tabName;
+            ['log', 'stats', 'history'].forEach(v => {
+                const sec = document.getElementById(`view-${v}`);
+                const btn = document.getElementById(`tabBtn-${v}`);
+                if (sec) {
+                    if (v === tabName) sec.classList.remove('hidden');
+                    else sec.classList.add('hidden');
+                }
+                if (btn) {
+                    if (v === tabName) {
+                        btn.className = 'py-2.5 px-2 rounded-2xl text-xs font-extrabold transition flex flex-col items-center justify-center gap-1 bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/20';
+                    } else {
+                        btn.className = 'py-2.5 px-2 rounded-2xl text-xs font-bold transition flex flex-col items-center justify-center gap-1 text-slate-300 hover:text-white hover:bg-obsidian-900';
+                    }
+                }
+            });
+            if (tabName === 'stats') renderStats();
+            if (tabName === 'history') renderHistory();
+        };
 
         // ==================== SINKRONISASI REAL-TIME LINTAS HP ====================
         function getSyncRecordKey(roomKey) {
@@ -678,15 +1058,12 @@
             return `gymcheck-orva-${clean}`;
         }
 
-        function getSyncReadUrl(roomKey) {
-            const key = encodeURIComponent(getSyncRecordKey(roomKey));
-            return `${CLOUD_KV_API_BASE}/get/${key}`;
+        function getSyncItemUrl(roomKey) {
+            return `${CLOUD_SYNC_API_BASE}/${encodeURIComponent(getSyncRecordKey(roomKey))}`;
         }
 
-        function getSyncWriteUrl(roomKey, payloadStr) {
-            const key = encodeURIComponent(getSyncRecordKey(roomKey));
-            const val = encodeURIComponent(payloadStr);
-            return `${CLOUD_KV_API_BASE}/update/${key}/${val}`;
+        function getCloudRelayEndpoint(roomKey) {
+            return `https://ntfy.sh/${encodeURIComponent(getSyncRecordKey(roomKey))}`;
         }
 
         function updateLiveSyncBadge(isLive, labelText = '') {
@@ -703,47 +1080,116 @@
 
         async function pushLogsToCloudRoom() {
             if (!state.roomId) return;
-            try {
-                const payload = JSON.stringify({
-                    type: 'GYMCHECK_SYNC_V1',
+            const updatedAt = new Date().toISOString();
+            const logsSnapshot = state.logs || {};
+
+            const relayPromise = fetch(getCloudRelayEndpoint(state.roomId), {
+                method: 'POST',
+                cache: 'no-store',
+                body: JSON.stringify({
                     roomId: state.roomId,
-                    sentAt: new Date().toISOString(),
-                    logs: state.logs
+                    updatedAt,
+                    logs: logsSnapshot
+                })
+            }).catch(() => null);
+
+            const payloadBody = JSON.stringify({
+                id: getSyncRecordKey(state.roomId),
+                name: `GymCheck Room ${state.roomId}`,
+                data: {
+                    roomId: state.roomId,
+                    updatedAt,
+                    logsJson: JSON.stringify(logsSnapshot)
+                }
+            });
+
+            let restOk = false;
+            try {
+                let res = await fetch(getSyncItemUrl(state.roomId), {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    cache: 'no-store',
+                    body: payloadBody
                 });
-                const res = await fetch(getSyncWriteUrl(state.roomId, payload), {
-                    method: 'POST',
-                    cache: 'no-store'
-                });
-                updateLiveSyncBadge(res.ok, res.ok ? 'Live Sync' : 'Lokal');
+                if (!res.ok) {
+                    res = await fetch(CLOUD_SYNC_API_BASE, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        cache: 'no-store',
+                        body: payloadBody
+                    });
+                }
+                restOk = res.ok;
             } catch (err) {
-                updateLiveSyncBadge(false, 'Lokal');
+                restOk = false;
             }
+
+            const relayRes = await relayPromise;
+            const relayOk = Boolean(relayRes && relayRes.ok);
+            updateLiveSyncBadge(relayOk || restOk, (relayOk || restOk) ? 'Live Sync' : 'Lokal');
         }
 
         async function pullLatestFromCloudRoom() {
             if (!state.roomId) return;
             try {
-                const url = `${getSyncReadUrl(state.roomId)}?_t=${Date.now()}`;
-                const res = await fetch(url, {
+                const pollUrl = `${getCloudRelayEndpoint(state.roomId)}/json?poll=1&since=48h&_t=${Date.now()}`;
+                const res = await fetch(pollUrl, { cache: 'no-store' });
+                if (res.ok) {
+                    const text = await res.text();
+                    const lines = text.split('\n');
+                    for (let i = lines.length - 1; i >= 0; i--) {
+                        const line = lines[i].trim();
+                        if (!line) continue;
+                        try {
+                            const msgObj = JSON.parse(line);
+                            if (msgObj.event === 'message' && typeof msgObj.message === 'string') {
+                                const payload = JSON.parse(msgObj.message);
+                                if (payload && payload.logs && typeof payload.logs === 'object') {
+                                    updateLiveSyncBadge(true, 'Live Sync');
+                                    const currentSig = JSON.stringify(state.logs || {});
+                                    const incomingSig = JSON.stringify(payload.logs);
+                                    if (currentSig !== incomingSig) {
+                                        state.logs = payload.logs;
+                                        saveLogsToStorage();
+                                        syncFormWithDate(state.selectedDate);
+                                        renderWeekStrip();
+                                        if (state.activeTab === 'stats') renderStats();
+                                        if (state.activeTab === 'history') renderHistory();
+                                    }
+                                    return;
+                                }
+                            }
+                        } catch (innerErr) {
+                            // Lanjut cek baris berikutnya
+                        }
+                    }
+                    updateLiveSyncBadge(true, 'Live Sync');
+                }
+            } catch (err) {
+                // Fallback ke REST
+            }
+
+            try {
+                const res = await fetch(`${getSyncItemUrl(state.roomId)}?_t=${Date.now()}`, {
                     cache: 'no-store'
                 });
                 if (!res.ok) {
                     updateLiveSyncBadge(false, 'Lokal');
                     return;
                 }
-                const rawText = await res.text();
-                if (!rawText || rawText === '""' || rawText === 'null') {
+                const record = await res.json();
+                const dataObj = record && record.data ? record.data : null;
+                if (!dataObj || typeof dataObj.logsJson !== 'string') {
                     updateLiveSyncBadge(true, 'Live Sync');
                     return;
                 }
                 updateLiveSyncBadge(true, 'Live Sync');
-                const outer = JSON.parse(rawText);
-                const parsed = typeof outer === 'string' ? JSON.parse(outer) : outer;
-                if (parsed && parsed.type === 'GYMCHECK_SYNC_V1' && parsed.logs && typeof parsed.logs === 'object') {
+                const parsedLogs = JSON.parse(dataObj.logsJson);
+                if (parsedLogs && typeof parsedLogs === 'object') {
                     const currentSig = JSON.stringify(state.logs || {});
-                    const incomingSig = JSON.stringify(parsed.logs);
+                    const incomingSig = JSON.stringify(parsedLogs);
                     if (currentSig !== incomingSig) {
-                        state.logs = parsed.logs;
+                        state.logs = parsedLogs;
                         saveLogsToStorage();
                         syncFormWithDate(state.selectedDate);
                         renderWeekStrip();
@@ -759,7 +1205,7 @@
         window.openSyncModal = function () {
             const modal = document.getElementById('syncModal');
             const input = document.getElementById('syncRoomInput');
-            if (input) input.value = state.roomId;
+            if (input) input.value = state.roomId || '';
             if (modal) {
                 modal.classList.remove('hidden');
                 modal.classList.add('flex');
@@ -774,689 +1220,29 @@
             }
         };
 
-        window.saveSyncRoomFromModal = function () {
+        window.saveSyncRoomFromModal = async function () {
             const input = document.getElementById('syncRoomInput');
-            const cleanRoom = (input && input.value ? input.value : '').trim().toLowerCase().replace(/[^a-z0-9-_]/g, '-');
-            if (!cleanRoom) {
-                showToast('Kode room tidak boleh kosong.', 'error');
-                return;
-            }
-            state.roomId = cleanRoom;
-            localStorage.setItem(ROOM_STORAGE_KEY, cleanRoom);
+            const rawRoom = input ? input.value.trim() : '';
+            const nextRoom = rawRoom || 'gymcheck-utama-room';
+            state.roomId = nextRoom;
+            saveRoomIdToStorage(nextRoom);
             window.closeSyncModal();
-            pushLogsToCloudRoom();
-            pullLatestFromCloudRoom();
-            showToast(`Room aktif: ${cleanRoom}`, 'success');
+            showToast(`Kode room "${nextRoom}" disimpan.`, 'success');
+            await pushLogsToCloudRoom();
         };
 
-        // ==================== MODAL KONFIRMASI ====================
-        function openConfirmModal(title, message, onConfirm) {
-            pendingConfirmCallback = onConfirm;
-            const titleEl = document.getElementById('confirmTitle');
-            const msgEl = document.getElementById('confirmMessage');
-            const modal = document.getElementById('confirmModal');
-            if (titleEl) titleEl.textContent = title;
-            if (msgEl) msgEl.textContent = message;
-            if (modal) {
-                modal.classList.remove('hidden');
-                modal.classList.add('flex');
-            }
-        }
-
-        window.closeConfirmModal = function () {
-            pendingConfirmCallback = null;
-            const modal = document.getElementById('confirmModal');
-            if (modal) {
-                modal.classList.add('hidden');
-                modal.classList.remove('flex');
-            }
-        };
-
-        document.addEventListener('DOMContentLoaded', () => {
-            const confirmBtn = document.getElementById('confirmActionBtn');
-            if (confirmBtn) {
-                confirmBtn.addEventListener('click', () => {
-                    const cb = pendingConfirmCallback;
-                    window.closeConfirmModal();
-                    if (typeof cb === 'function') cb();
-                });
-            }
-            ['pointerdown', 'touchstart', 'click'].forEach(evtName => {
-                document.addEventListener(evtName, () => {
-                    getSharedAudioContext();
-                }, { passive: true });
-            });
-        });
-
-        // ==================== NAVIGASI & TANGGAL ====================
-        window.switchTab = function (tabName) {
-            state.activeTab = tabName;
-            ['log', 'stats', 'history'].forEach(v => {
-                const viewEl = document.getElementById(`view-${v}`);
-                const btnEl = document.getElementById(`tabBtn-${v}`);
-                if (viewEl) viewEl.classList.toggle('hidden', v !== tabName);
-                if (btnEl) {
-                    if (v === tabName) {
-                        btnEl.className = 'py-2.5 px-2 rounded-2xl text-xs font-extrabold transition flex flex-col items-center justify-center gap-1 bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/20';
-                    } else {
-                        btnEl.className = 'py-2.5 px-2 rounded-2xl text-xs font-bold transition flex flex-col items-center justify-center gap-1 text-slate-300 hover:text-white hover:bg-obsidian-900';
-                    }
-                }
-            });
-
-            saveSessionState();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-
-            if (tabName === 'log') {
-                syncFormWithDate(state.selectedDate);
-            } else if (tabName === 'stats') {
-                renderStats();
-            } else if (tabName === 'history') {
-                renderHistory();
-            }
-        };
-
-        window.selectDate = function (isoStr) {
-            state.selectedDate = isoStr;
-            const [y, m] = isoStr.split('-').map(Number);
-            state.statsYear = y;
-            state.statsMonth = m - 1;
-            state.calendarYear = y;
-            state.calendarMonth = m - 1;
-
-            syncFormWithDate(isoStr, true);
+        window.addEventListener('DOMContentLoaded', async () => {
             renderWeekStrip();
-            saveSessionState();
-
-            if (state.activeTab === 'stats') renderStats();
-            if (state.activeTab === 'history') renderHistory();
-        };
-
-        window.jumpToToday = function () {
-            window.selectDate(getTodayLocalISO());
-            window.switchTab('log');
-        };
-
-        window.handleDatePickerChange = function (event) {
-            if (event.target && event.target.value) {
-                window.selectDate(event.target.value);
-            }
-        };
-
-        function syncFormWithDate(isoStr, preferExistingLog = false) {
-            const dateInput = document.getElementById('logDateInput');
-            const badgeEl = document.getElementById('selectedDateBadge');
-            const bannerEl = document.getElementById('alreadyLoggedBanner');
-            const bannerText = document.getElementById('alreadyLoggedText');
-            const deleteBtn = document.getElementById('deleteCurrentDateBtn');
-
-            if (dateInput) dateInput.value = isoStr;
-            if (badgeEl) badgeEl.textContent = formatIndonesianDate(isoStr);
-
-            const existing = state.logs[isoStr];
-            if (bannerEl) {
-                if (existing) {
-                    bannerEl.classList.remove('hidden');
-                    if (bannerText) {
-                        bannerText.textContent = isoStr === getTodayLocalISO()
-                            ? 'Kamu sudah mengisi catatan untuk hari ini.'
-                            : `Catatan untuk ${formatIndonesianDate(isoStr)} sudah terisi.`;
-                    }
-                } else {
-                    bannerEl.classList.add('hidden');
-                }
-            }
-
-            if (deleteBtn) {
-                deleteBtn.classList.toggle('hidden', !existing);
-            }
-
-            if (preferExistingLog && existing) {
-                state.form = {
-                    status: existing.status || 'gym',
-                    muscles: Array.isArray(existing.muscles) ? [...existing.muscles] : [],
-                    duration: existing.duration ? String(existing.duration) : '',
-                    intensity: existing.intensity || 'Pas',
-                    intakes: Array.isArray(existing.intakes) ? [...existing.intakes] : [],
-                    skipReason: existing.skipReason || '',
-                    note: existing.note || ''
-                };
-                saveSessionState();
-            }
-
-            renderFormControls();
-        }
-
-        // ==================== RENDER KONTROL FORM ====================
-        function renderFormControls() {
-            const status = state.form.status;
-            const gymBtn = document.getElementById('statusBtn-gym');
-            const skipBtn = document.getElementById('statusBtn-skip');
-            const restBtn = document.getElementById('statusBtn-rest');
-
-            const baseBtn = 'py-3 px-2 rounded-xl border text-xs font-extrabold transition active:scale-95 flex flex-col items-center justify-center gap-1';
-            if (gymBtn) {
-                gymBtn.className = status === 'gym'
-                    ? `${baseBtn} bg-emerald-400 text-slate-950 border-emerald-300 shadow-md shadow-emerald-500/15`
-                    : `${baseBtn} bg-obsidian-850 text-slate-200 border-obsidian-700 hover:border-emerald-400/50`;
-            }
-            if (skipBtn) {
-                skipBtn.className = status === 'skip'
-                    ? `${baseBtn} bg-rose-500 text-white border-rose-400 shadow-md shadow-rose-500/15`
-                    : `${baseBtn} bg-obsidian-850 text-slate-200 border-obsidian-700 hover:border-rose-400/50`;
-            }
-            if (restBtn) {
-                restBtn.className = status === 'rest'
-                    ? `${baseBtn} bg-sky-400 text-slate-950 border-sky-300 shadow-md shadow-sky-500/15`
-                    : `${baseBtn} bg-obsidian-850 text-slate-200 border-obsidian-700 hover:border-sky-400/50`;
-            }
-
-            const gymBlock = document.getElementById('gymDetailsBlock');
-            const skipBlock = document.getElementById('skipReasonBlock');
-            if (gymBlock) gymBlock.classList.toggle('hidden', status !== 'gym');
-            if (skipBlock) skipBlock.classList.toggle('hidden', status !== 'skip');
-
-            const durationInput = document.getElementById('durationInput');
-            const skipInput = document.getElementById('skipReasonInput');
-            const noteInput = document.getElementById('noteInput');
-            if (durationInput && durationInput.value !== state.form.duration) durationInput.value = state.form.duration;
-            if (skipInput && skipInput.value !== state.form.skipReason) skipInput.value = state.form.skipReason;
-            if (noteInput && noteInput.value !== state.form.note) noteInput.value = state.form.note;
-
-            renderMuscleGrid();
-            renderIntensityButtons();
-            renderIntakeOptions();
-        }
-
-        function renderMuscleGrid() {
-            const container = document.getElementById('muscleGrid');
-            const countEl = document.getElementById('selectedMusclesCount');
-            if (countEl) {
-                countEl.textContent = `${state.form.muscles.length} dipilih`;
-            }
-            if (!container) return;
-
-            container.innerHTML = MUSCLE_GROUPS.map(muscle => {
-                const active = state.form.muscles.includes(muscle);
-                return `
-                    <button type="button" onclick="toggleMuscle('${muscle}')" class="py-2.5 px-3 rounded-xl border text-xs font-extrabold transition active:scale-95 flex items-center gap-2 ${active ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200 shadow-sm' : 'bg-obsidian-950/80 border-obsidian-800 text-slate-300 hover:border-obsidian-600'}">
-                        <span class="icon-anim-float ${active ? 'text-emerald-300' : 'text-slate-400'}">${MUSCLE_ICONS[muscle] || ''}</span>
-                        <span class="truncate">${muscle}</span>
-                    </button>
-                `;
-            }).join('');
-        }
-
-        function renderIntensityButtons() {
-            const container = document.getElementById('intensityButtons');
-            if (!container) return;
-            container.innerHTML = INTENSITY_LEVELS.map(level => {
-                const active = state.form.intensity === level;
-                return `
-                    <button type="button" onclick="setIntensity('${level}')" class="py-2.5 px-2 rounded-xl border text-xs font-extrabold transition active:scale-95 ${active ? 'bg-emerald-400 text-slate-950 border-emerald-300' : 'bg-obsidian-950/80 border-obsidian-800 text-slate-300 hover:border-obsidian-600'}">
-                        ${level}
-                    </button>
-                `;
-            }).join('');
-        }
-
-        function renderIntakeOptions() {
-            const container = document.getElementById('intakeOptionsGrid');
-            if (!container) return;
-            container.innerHTML = INTAKE_OPTIONS.map(opt => {
-                const active = state.form.intakes.includes(opt.name);
-                return `
-                    <button type="button" onclick="toggleIntake('${opt.name}')" class="py-3 px-3.5 rounded-xl border text-xs font-extrabold transition active:scale-95 flex items-center gap-2.5 ${active ? 'bg-amber-500/20 border-amber-400 text-amber-200 shadow-sm' : 'bg-obsidian-950/80 border-obsidian-800 text-slate-300 hover:border-obsidian-600'}">
-                        <span class="icon-anim-pulse ${active ? 'text-amber-300' : 'text-slate-400'}">${opt.icon}</span>
-                        <span class="truncate">${opt.name}</span>
-                    </button>
-                `;
-            }).join('');
-        }
-
-        window.setAttendanceStatus = function (status) {
-            state.form.status = status;
-            renderFormControls();
-            saveSessionState();
-        };
-
-        window.toggleMuscle = function (muscle) {
-            const idx = state.form.muscles.indexOf(muscle);
-            if (idx >= 0) state.form.muscles.splice(idx, 1);
-            else state.form.muscles.push(muscle);
-            renderMuscleGrid();
-            saveSessionState();
-        };
-
-        window.handleDurationChange = function (event) {
-            state.form.duration = event.target.value;
-            saveSessionState();
-        };
-
-        window.setIntensity = function (level) {
-            state.form.intensity = level;
-            renderIntensityButtons();
-            saveSessionState();
-        };
-
-        window.toggleIntake = function (name) {
-            const idx = state.form.intakes.indexOf(name);
-            if (idx >= 0) state.form.intakes.splice(idx, 1);
-            else state.form.intakes.push(name);
-            renderIntakeOptions();
-            saveSessionState();
-        };
-
-        window.handleSkipReasonChange = function (event) {
-            state.form.skipReason = event.target.value;
-            saveSessionState();
-        };
-
-        window.handleNoteChange = function (event) {
-            state.form.note = event.target.value;
-            saveSessionState();
-        };
-
-        // ==================== STRIP MINGGUAN ====================
-        function renderWeekStrip() {
-            const container = document.getElementById('weekStrip');
-            if (!container) return;
-
-            const week = getMondayToSundayRange(state.selectedDate);
-            const curToday = getTodayLocalISO();
-
-            container.innerHTML = week.dates.map(iso => {
-                const d = parseLocalISO(iso);
-                const dayLabel = DAY_SHORT_ID[d.getDay()];
-                const dateNum = d.getDate();
-                const isSelected = iso === state.selectedDate;
-                const isToday = iso === curToday;
-                const entry = state.logs[iso];
-
-                let badgeHtml = `<span class="w-4 h-4 rounded-full bg-obsidian-900 border border-obsidian-700/70"></span>`;
-                if (entry) {
-                    if (entry.status === 'gym') {
-                        badgeHtml = `<span class="w-4 h-4 rounded-full bg-emerald-400 text-slate-950 text-[9px] font-black flex items-center justify-center">✓</span>`;
-                    } else if (entry.status === 'skip') {
-                        badgeHtml = `<span class="w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center">✕</span>`;
-                    } else if (entry.status === 'rest') {
-                        badgeHtml = `<span class="w-4 h-4 rounded-full bg-sky-400 text-slate-950 text-[8px] font-black flex items-center justify-center">💤</span>`;
-                    }
-                }
-
-                return `
-                    <button type="button" onclick="selectDate('${iso}')" class="py-2 px-1 rounded-xl border transition active:scale-95 flex flex-col items-center justify-center gap-1 ${isSelected ? 'bg-emerald-500/20 border-emerald-400 text-white shadow-sm' : 'bg-obsidian-950/75 border-obsidian-800 text-slate-300 hover:border-obsidian-600'}">
-                        <span class="text-[10px] font-bold ${isToday ? 'text-emerald-300' : 'text-slate-400'}">${dayLabel}</span>
-                        <span class="text-xs font-black">${dateNum}</span>
-                        ${badgeHtml}
-                    </button>
-                `;
-            }).join('');
-        }
-
-        // ==================== SIMPAN & HAPUS CATATAN ====================
-        window.handleSaveLog = function (event) {
-            event.preventDefault();
-            const iso = state.selectedDate;
-            const status = state.form.status;
-
-            if (status === 'gym' && state.form.muscles.length === 0) {
-                showToast('Pilih minimal 1 bagian otot yang dilatih.', 'error');
-                return;
-            }
-
-            const durationNum = status === 'gym' && state.form.duration !== ''
-                ? Math.max(0, parseInt(state.form.duration, 10) || 0)
-                : 0;
-
-            state.logs[iso] = {
-                date: iso,
-                status,
-                muscles: status === 'gym' ? [...state.form.muscles] : [],
-                duration: durationNum,
-                intensity: status === 'gym' ? state.form.intensity : '',
-                intakes: [...state.form.intakes],
-                skipReason: status === 'skip' ? state.form.skipReason.trim() : '',
-                note: state.form.note.trim(),
-                updatedAt: new Date().toISOString()
-            };
-
-            saveLogsToStorage();
-            pushLogsToCloudRoom();
-            playChimeSound();
-            syncFormWithDate(iso);
-            renderWeekStrip();
-
-            const [y, m] = iso.split('-').map(Number);
-            state.statsYear = y;
-            state.statsMonth = m - 1;
-            state.calendarYear = y;
-            state.calendarMonth = m - 1;
-            saveSessionState();
-
-            if (iso === getTodayLocalISO()) {
-                showToast('Kamu sudah mengisi catatan untuk hari ini! ✓', 'success');
-            } else {
-                showToast(`Catatan ${formatIndonesianDate(iso)} tersimpan!`, 'success');
-            }
-        };
-
-        window.deleteCurrentSelectedDate = function () {
-            window.deleteLogByDate(state.selectedDate);
-        };
-
-        window.deleteLogByDate = function (isoStr) {
-            if (!state.logs[isoStr]) return;
-            openConfirmModal(
-                'Hapus Catatan Tanggal Ini?',
-                `Catatan latihan pada ${formatIndonesianDate(isoStr)} akan dihapus.`,
-                () => {
-                    delete state.logs[isoStr];
-                    saveLogsToStorage();
-                    pushLogsToCloudRoom();
-                    syncFormWithDate(state.selectedDate);
-                    renderWeekStrip();
-                    saveSessionState();
-                    if (state.activeTab === 'stats') renderStats();
-                    if (state.activeTab === 'history') renderHistory();
-                    showToast('Catatan berhasil dihapus.', 'info');
-                }
-            );
-        };
-
-        window.confirmResetAllLogs = function () {
-            openConfirmModal(
-                'Reset Semua Data Rekap?',
-                'Semua catatan latihan yang tersimpan akan dikosongkan.',
-                () => {
-                    state.logs = {};
-                    saveLogsToStorage();
-                    pushLogsToCloudRoom();
-                    localStorage.removeItem(SESSION_STATE_KEY);
-                    syncFormWithDate(state.selectedDate);
-                    renderWeekStrip();
-                    if (state.activeTab === 'stats') renderStats();
-                    if (state.activeTab === 'history') renderHistory();
-                    showToast('Semua rekap berhasil dikosongkan.', 'info');
-                }
-            );
-        };
-
-        // ==================== TAB 2: STATISTIK ====================
-        window.shiftStatsMonth = function (delta) {
-            let m = state.statsMonth + delta;
-            let y = state.statsYear;
-            while (m < 0) { m += 12; y -= 1; }
-            while (m > 11) { m -= 12; y += 1; }
-            state.statsYear = y;
-            state.statsMonth = m;
-            saveSessionState();
-            renderStats();
-        };
-
-        window.selectStatsMonth = function (year, monthZeroIndexed) {
-            state.statsYear = year;
-            state.statsMonth = monthZeroIndexed;
-            saveSessionState();
-            renderStats();
-        };
-
-        function getStatsWeekReferenceISO(year, monthZeroIndexed) {
-            const [selY, selM] = state.selectedDate.split('-').map(Number);
-            if (selY === year && selM - 1 === monthZeroIndexed) return state.selectedDate;
-            const curToday = getTodayLocalISO();
-            const [todY, todM] = curToday.split('-').map(Number);
-            if (todY === year && todM - 1 === monthZeroIndexed) return curToday;
-            const ymPrefix = getYearMonthKey(year, monthZeroIndexed);
-            const logsInMonth = Object.keys(state.logs)
-                .filter(d => d.startsWith(ymPrefix))
-                .sort((a, b) => b.localeCompare(a));
-            return logsInMonth.length > 0 ? logsInMonth[0] : `${ymPrefix}-01`;
-        }
-
-        function getLastTrainedInfoForMuscle(muscle, beforeOrOnISO) {
-            const dates = Object.keys(state.logs)
-                .filter(d => d <= beforeOrOnISO && state.logs[d].status === 'gym' && Array.isArray(state.logs[d].muscles) && state.logs[d].muscles.includes(muscle))
-                .sort((a, b) => b.localeCompare(a));
-            if (dates.length === 0) return 'Belum pernah';
-            const diff = diffDaysBetweenISO(dates[0], beforeOrOnISO);
-            if (diff === 0) return 'Hari acuan';
-            if (diff === 1) return '1 hari lalu';
-            return `${diff} hari lalu`;
-        }
-
-        function renderStats() {
-            const year = state.statsYear;
-            const month = state.statsMonth;
-            const ymPrefix = getYearMonthKey(year, month);
-
-            const monthLabelEl = document.getElementById('statsMonthLabel');
-            const refInfoEl = document.getElementById('statsReferenceDateInfo');
-            const summaryContainer = document.getElementById('monthlySummaryCards');
-            const muscleListEl = document.getElementById('muscleStatsList');
-            const allMonthsEl = document.getElementById('allMonthsBreakdown');
-
-            const refISO = getStatsWeekReferenceISO(year, month);
-            const weekRange = getMondayToSundayRange(refISO);
-
-            if (monthLabelEl) monthLabelEl.textContent = `${MONTH_NAMES_ID[month]} ${year}`;
-            if (refInfoEl) {
-                const startD = parseLocalISO(weekRange.startISO);
-                const endD = parseLocalISO(weekRange.endISO);
-                refInfoEl.textContent = `Minggu acuan: ${startD.getDate()} ${MONTH_NAMES_ID[startD.getMonth()].slice(0, 3)} – ${endD.getDate()} ${MONTH_NAMES_ID[endD.getMonth()].slice(0, 3)}`;
-            }
-
-            const monthLogs = Object.values(state.logs).filter(item => item.date && item.date.startsWith(ymPrefix));
-            const gymLogs = monthLogs.filter(item => item.status === 'gym');
-            const restLogs = monthLogs.filter(item => item.status === 'rest');
-            const skipLogs = monthLogs.filter(item => item.status === 'skip');
-            const totalMinutes = gymLogs.reduce((sum, item) => sum + (Number(item.duration) || 0), 0);
-
-            if (summaryContainer) {
-                summaryContainer.innerHTML = `
-                    <div class="rounded-2xl bg-obsidian-900 border border-emerald-500/30 p-3.5">
-                        <div class="text-[11px] font-bold text-emerald-300">Nge-Gym (✓)</div>
-                        <div class="text-2xl font-black text-white mt-1">${gymLogs.length} <span class="text-xs font-semibold text-slate-400">hari</span></div>
-                    </div>
-                    <div class="rounded-2xl bg-obsidian-900 border border-sky-500/30 p-3.5">
-                        <div class="text-[11px] font-bold text-sky-300">Rest Day (💤)</div>
-                        <div class="text-2xl font-black text-white mt-1">${restLogs.length} <span class="text-xs font-semibold text-slate-400">hari</span></div>
-                    </div>
-                    <div class="rounded-2xl bg-obsidian-900 border border-rose-500/30 p-3.5">
-                        <div class="text-[11px] font-bold text-rose-300">Tidak Gym (✕)</div>
-                        <div class="text-2xl font-black text-white mt-1">${skipLogs.length} <span class="text-xs font-semibold text-slate-400">hari</span></div>
-                    </div>
-                    <div class="rounded-2xl bg-obsidian-900 border border-amber-500/30 p-3.5">
-                        <div class="text-[11px] font-bold text-amber-300">Total Durasi</div>
-                        <div class="text-2xl font-black text-white mt-1">${totalMinutes} <span class="text-xs font-semibold text-slate-400">menit</span></div>
-                    </div>
-                `;
-            }
-
-            if (muscleListEl) {
-                const weekGymLogs = Object.values(state.logs).filter(
-                    item => item.status === 'gym' && weekRange.dates.includes(item.date)
-                );
-
-                muscleListEl.innerHTML = MUSCLE_GROUPS.map(muscle => {
-                    const monthCount = gymLogs.filter(item => Array.isArray(item.muscles) && item.muscles.includes(muscle)).length;
-                    const weekCount = weekGymLogs.filter(item => Array.isArray(item.muscles) && item.muscles.includes(muscle)).length;
-                    const lastTrained = getLastTrainedInfoForMuscle(muscle, refISO);
-
-                    return `
-                        <div class="rounded-xl bg-obsidian-950/80 border border-obsidian-800 p-3 space-y-2">
-                            <div class="flex items-center gap-2.5 min-w-0">
-                                <span class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/25 text-emerald-300 flex items-center justify-center shrink-0 icon-anim-float">
-                                    ${MUSCLE_ICONS[muscle] || ''}
-                                </span>
-                                <div class="min-w-0">
-                                    <div class="text-xs sm:text-sm font-extrabold text-white truncate">${muscle}</div>
-                                    <div class="text-[10px] text-slate-400 truncate">Terakhir: ${lastTrained}</div>
-                                </div>
-                            </div>
-                            <div class="flex flex-wrap items-center gap-1.5">
-                                <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/30">${weekCount}× minggu ini</span>
-                                <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">${monthCount}× bulan ini</span>
-                            </div>
-                        </div>
-                    `;
-                }).join('');
-            }
-
-            if (allMonthsEl) {
-                const monthKeys = [...new Set(Object.keys(state.logs).map(d => d.slice(0, 7)))].sort((a, b) => b.localeCompare(a));
-                if (monthKeys.length === 0) {
-                    allMonthsEl.innerHTML = `<p class="text-xs text-slate-400">Belum ada rekap bulanan tersimpan.</p>`;
-                } else {
-                    allMonthsEl.innerHTML = monthKeys.map(key => {
-                        const [kY, kM] = key.split('-').map(Number);
-                        const items = Object.values(state.logs).filter(it => it.date && it.date.startsWith(key));
-                        const gCount = items.filter(it => it.status === 'gym').length;
-                        const rCount = items.filter(it => it.status === 'rest').length;
-                        const sCount = items.filter(it => it.status === 'skip').length;
-                        const isActive = kY === year && (kM - 1) === month;
-
-                        return `
-                            <button type="button" onclick="selectStatsMonth(${kY}, ${kM - 1})" class="w-full text-left rounded-xl border p-3 transition flex items-center justify-between gap-2 ${isActive ? 'bg-emerald-500/15 border-emerald-400/50' : 'bg-obsidian-950/75 border-obsidian-800 hover:border-obsidian-700'}">
-                                <div>
-                                    <div class="text-xs font-extrabold text-white">${MONTH_NAMES_ID[kM - 1]} ${kY}</div>
-                                    <div class="text-[11px] text-slate-400 mt-0.5">Gym: ${gCount} · Rest: ${rCount} · Tidak: ${sCount}</div>
-                                </div>
-                                <span class="text-xs font-bold text-emerald-300">Lihat →</span>
-                            </button>
-                        `;
-                    }).join('');
-                }
-            }
-        }
-
-        // ==================== TAB 3: RIWAYAT ====================
-        window.shiftCalendarMonth = function (delta) {
-            let m = state.calendarMonth + delta;
-            let y = state.calendarYear;
-            while (m < 0) { m += 12; y -= 1; }
-            while (m > 11) { m -= 12; y += 1; }
-            state.calendarYear = y;
-            state.calendarMonth = m;
-            saveSessionState();
-            renderHistory();
-        };
-
-        function renderHistory() {
-            const year = state.calendarYear;
-            const month = state.calendarMonth;
-            const titleEl = document.getElementById('calendarMonthTitle');
-            const gridEl = document.getElementById('calendarGrid');
-            const listEl = document.getElementById('historyEntriesList');
-
-            if (titleEl) titleEl.textContent = `${MONTH_NAMES_ID[month]} ${year}`;
-
-            if (gridEl) {
-                const firstDay = new Date(year, month, 1);
-                const startOffset = (firstDay.getDay() + 6) % 7;
-                const daysInMonth = new Date(year, month + 1, 0).getDate();
-                const curToday = getTodayLocalISO();
-
-                let cellsHtml = '';
-                for (let i = 0; i < startOffset; i++) {
-                    cellsHtml += `<div class="h-11 rounded-xl bg-obsidian-950/30"></div>`;
-                }
-
-                for (let day = 1; day <= daysInMonth; day++) {
-                    const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-                    const entry = state.logs[iso];
-                    const isSelected = iso === state.selectedDate;
-                    const isToday = iso === curToday;
-
-                    let dotHtml = `<span class="h-1.5"></span>`;
-                    if (entry) {
-                        if (entry.status === 'gym') dotHtml = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span>`;
-                        else if (entry.status === 'rest') dotHtml = `<span class="w-2 h-2 rounded-full bg-sky-400"></span>`;
-                        else if (entry.status === 'skip') dotHtml = `<span class="w-2 h-2 rounded-full bg-rose-400"></span>`;
-                    }
-
-                    cellsHtml += `
-                        <button type="button" onclick="selectDate('${iso}'); switchTab('log');" class="h-11 rounded-xl border transition active:scale-95 flex flex-col items-center justify-center gap-1 ${isSelected ? 'bg-emerald-500/20 border-emerald-400 text-white' : isToday ? 'bg-obsidian-850 border-emerald-500/40 text-emerald-200' : 'bg-obsidian-950/75 border-obsidian-800/80 text-slate-200 hover:border-obsidian-600'}">
-                            <span class="text-xs font-extrabold">${day}</span>
-                            ${dotHtml}
-                        </button>
-                    `;
-                }
-                gridEl.innerHTML = cellsHtml;
-            }
-
-            if (listEl) {
-                const sortedDates = Object.keys(state.logs).sort((a, b) => b.localeCompare(a));
-                if (sortedDates.length === 0) {
-                    listEl.innerHTML = `<p class="text-xs text-slate-400">Belum ada catatan yang tersimpan.</p>`;
-                } else {
-                    listEl.innerHTML = sortedDates.slice(0, 20).map(iso => {
-                        const item = state.logs[iso];
-                        const statusBadge = item.status === 'gym'
-                            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Nge-Gym ✓</span>`
-                            : item.status === 'rest'
-                                ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/15 text-sky-300 border border-sky-500/30">Rest Day 💤</span>`
-                                : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/15 text-rose-300 border border-rose-500/30">Tidak Gym ✕</span>`;
-
-                        const musclesText = Array.isArray(item.muscles) && item.muscles.length > 0
-                            ? `<div class="text-xs font-bold text-slate-200 mt-1">${escapeHtml(item.muscles.join(', '))}${item.duration ? ` · ${item.duration} mnt` : ''}</div>`
-                            : '';
-
-                        const intakesText = Array.isArray(item.intakes) && item.intakes.length > 0
-                            ? `<div class="text-[11px] font-semibold text-amber-300 mt-1">Asupan: ${escapeHtml(item.intakes.join(', '))}</div>`
-                            : '';
-
-                        return `
-                            <div class="rounded-xl bg-obsidian-950/80 border border-obsidian-800 p-3 flex items-start justify-between gap-2">
-                                <div class="min-w-0">
-                                    <div class="flex flex-wrap items-center gap-1.5">
-                                        <span class="text-xs font-extrabold text-white">${formatIndonesianDate(iso)}</span>
-                                        ${statusBadge}
-                                    </div>
-                                    ${musclesText}
-                                    ${intakesText}
-                                    ${item.skipReason ? `<div class="text-[11px] text-rose-300 mt-1">Alasan: ${escapeHtml(item.skipReason)}</div>` : ''}
-                                    ${item.note ? `<div class="text-[11px] text-slate-400 mt-1">${escapeHtml(item.note)}</div>` : ''}
-                                </div>
-                                <div class="flex items-center gap-1 shrink-0">
-                                    <button type="button" onclick="selectDate('${iso}'); switchTab('log');" class="px-2 py-1.5 rounded-lg bg-obsidian-850 hover:bg-obsidian-800 border border-obsidian-700 text-[10px] font-bold text-emerald-300">
-                                        Edit
-                                    </button>
-                                    <button type="button" onclick="deleteLogByDate('${iso}')" class="px-2 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-[10px] font-bold text-rose-300">
-                                        Hapus
-                                    </button>
-                                </div>
-                            </div>
-                        `;
-                    }).join('');
-                }
-            }
-        }
-
-        // ==================== INISIALISASI ====================
-        function initApp() {
-            generateAppleHomeScreenIcon();
-
-            const curToday = getTodayLocalISO();
-            const curTodayObj = parseLocalISO(curToday);
-            const subtitleEl = document.getElementById('todaySubtitle');
-            if (subtitleEl) {
-                subtitleEl.textContent = `Hari ini: ${DAY_FULL_ID[curTodayObj.getDay()]}, ${curTodayObj.getDate()} ${MONTH_NAMES_ID[curTodayObj.getMonth()]} ${curTodayObj.getFullYear()}`;
-            }
-
             syncFormWithDate(state.selectedDate);
-            renderWeekStrip();
-            window.switchTab(state.activeTab);
-
-            pullLatestFromCloudRoom();
-            setInterval(pullLatestFromCloudRoom, 2500);
-        }
-
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', initApp);
-        } else {
-            initApp();
-        }
+            if (Object.keys(state.logs || {}).length > 0) {
+                await pushLogsToCloudRoom();
+            } else {
+                await pullLatestFromCloudRoom();
+            }
+            pollTimer = setInterval(() => {
+                pullLatestFromCloudRoom();
+            }, 4000);
+        });
     </script>
 </body>
 </html>
